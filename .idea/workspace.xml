@@ -4,7 +4,14 @@
     <option name="autoReloadType" value="SELECTIVE" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="969b5204-92af-4801-90bd-f1ea4e64bf65" name="Changes" comment="chore(lint): update ESLint and Prettier configuration&#10;&#10;- Add new .prettierrc with trailing comma, print width 100, tab width 2&#10;- Remove semicolons and enforce single quotes in Prettier config&#10;- Update import statements in eslint.config.mjs to remove semicolons&#10;- Add comprehensive ignore patterns for node_modules, .next, out, build&#10;- Include scripts and server directories in ESLint ignore list&#10;- Disable @typescript-eslint/no-explicit-any rule&#10;- Enable prefer-const as error&#10;- Disable @next/next/no-html-link-for-pages rule&#10;- Add react-hooks related warnings for immutability and effects&#10;- Configure react/jsx-curly-brace-presence with never option&#10;- Set react/jsx-boolean-value to never and jsx-curly-spacing to never" />
+    <list default="true" id="969b5204-92af-4801-90bd-f1ea4e64bf65" name="Changes" comment="chore(lint): update ESLint and Prettier configuration&#10;&#10;- Add new .prettierrc with trailing comma, print width 100, tab width 2&#10;- Remove semicolons and enforce single quotes in Prettier config&#10;- Update import statements in eslint.config.mjs to remove semicolons&#10;- Add comprehensive ignore patterns for node_modules, .next, out, build&#10;- Include scripts and server directories in ESLint ignore list&#10;- Disable @typescript-eslint/no-explicit-any rule&#10;- Enable prefer-const as error&#10;- Disable @next/next/no-html-link-for-pages rule&#10;- Add react-hooks related warnings for immutability and effects&#10;- Configure react/jsx-curly-brace-presence with never option&#10;- Set react/jsx-boolean-value to never and jsx-curly-spacing to never">
+      <change beforePath="$PROJECT_DIR$/.gitignore" beforeDir="false" afterPath="$PROJECT_DIR$/.gitignore" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/app/globals.css" beforeDir="false" afterPath="$PROJECT_DIR$/app/globals.css" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/app/layout.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/app/layout.tsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/package-lock.json" beforeDir="false" afterPath="$PROJECT_DIR$/package-lock.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/package.json" beforeDir="false" afterPath="$PROJECT_DIR$/package.json" afterDir="false" />
+    </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
     <option name="HIGHLIGHT_NON_ACTIVE_CHANGELIST" value="false" />
