@@ -1,0 +1,46 @@
+import { cookies } from "next/headers"
+
+import { badRequest, fail, ok } from "@/lib/response"
+import { createClient } from "@/lib/supabase/server"
+
+type LoginPayload = {
+  email?: unknown
+  password?: unknown
+}
+
+async function readPayload(request: Request): Promise<LoginPayload | null> {
+  try {
+    return (await request.json()) as LoginPayload
+  } catch {
+    return null
+  }
+}
+
+export async function POST(request: Request) {
+  try {
+    const payload = await readPayload(request)
+    const email = typeof payload?.email === "string" ? payload.email.trim() : ""
+    const password = typeof payload?.password === "string" ? payload.password : ""
+
+    if (!email || !password) {
+      return badRequest("请输入邮箱和密码")
+    }
+
+    const cookieStore = await cookies()
+    const supabase = createClient(cookieStore)
+    const { data, error } = await supabase.auth.signInWithPassword({
+      email,
+      password,
+    })
+
+    if (error) {
+      return badRequest("邮箱或密码不正确，请检查后再试")
+    }
+
+    return ok({
+      email: data.user?.email ?? email,
+    })
+  } catch (error) {
+    return fail(error)
+  }
+}
