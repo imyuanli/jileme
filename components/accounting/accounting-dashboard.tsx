@@ -11,24 +11,18 @@ import {
   ChevronRight,
   CircleDollarSign,
   Plus,
+  ReceiptText,
 } from "lucide-react"
 import { useRouter } from "next/navigation"
 
-import { AccountingForm } from "@/components/accounting/accounting-form"
+import { AccountingEntryDrawer } from "@/components/accounting/accounting-entry-drawer"
 import { AccountingLimits } from "@/components/accounting/accounting-limits"
 import { Button } from "@/components/ui/button"
-import {
-  Drawer,
-  DrawerContent,
-  DrawerDescription,
-  DrawerHeader,
-  DrawerTitle,
-} from "@/components/ui/drawer"
 import { Empty, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty"
 import { Skeleton } from "@/components/ui/skeleton"
 import { useAccounting } from "@/hooks/use-accounting"
 import type { AccountingTransaction } from "@/lib/api/accounting"
-import { ACCOUNTING_CATEGORIES } from "@/lib/constants/accounting"
+import { ACCOUNTING_CATEGORIES, getAccountingCategory } from "@/lib/constants/accounting"
 import { cn } from "@/lib/utils"
 
 const money = new Intl.NumberFormat("zh-CN", {
@@ -68,7 +62,7 @@ export function AccountingDashboard() {
   return (
     <div className="min-h-dvh bg-background">
       <header className="sticky top-0 z-30 border-b border-border bg-background/95 backdrop-blur-lg">
-        <div className="mx-auto flex w-full max-w-3xl items-center justify-between p-4 sm:p-6">
+        <div className="mx-auto flex w-full max-w-6xl items-center justify-between p-4 sm:p-6">
           <Button
             type="button"
             variant="ghost"
@@ -79,84 +73,109 @@ export function AccountingDashboard() {
           >
             <ArrowLeft />
           </Button>
-          <h1 className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 text-base font-semibold">
+          <h1 className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 text-base font-semibold">
             记账
           </h1>
-          <Button type="button" size="icon" onClick={() => setFormOpen(true)}>
+          <Button type="button" size="icon" onClick={() => setFormOpen(true)} aria-label="记一笔">
             <Plus />
           </Button>
         </div>
       </header>
 
-      <main className="mx-auto flex w-full max-w-3xl flex-col gap-3 px-4 py-3 pb-12 sm:px-6 sm:py-4">
+      <main className="mx-auto flex w-full max-w-6xl flex-col gap-4 px-4 py-3 pb-12 sm:px-6 sm:py-5 lg:grid lg:grid-cols-[minmax(20rem,24rem)_minmax(0,1fr)] lg:items-start lg:gap-6">
         {error ? (
-          <div className="rounded-md bg-destructive/10 px-4 py-3 text-sm text-destructive">
+          <div className="rounded-md bg-destructive/10 px-4 py-3 text-sm text-destructive lg:col-span-2">
             {error.message}
           </div>
         ) : null}
 
         {!error ? (
           <>
-            <section aria-labelledby="monthly-summary-title">
-              <div className="mb-2 flex h-11 items-center justify-between gap-3">
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-sm"
-                  onClick={() => setMonthDate((date) => subMonths(date, 1))}
-                  aria-label="上个月"
-                  title="上个月"
-                >
-                  <ChevronLeft />
-                </Button>
-                <h2 id="monthly-summary-title" className="text-base font-semibold">
-                  {format(monthDate, "yyyy年M月", { locale: zhCN })}
-                </h2>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-sm"
-                  onClick={() => setMonthDate((date) => addMonths(date, 1))}
-                  aria-label="下个月"
-                  title="下个月"
-                >
-                  <ChevronRight />
-                </Button>
-              </div>
+            <section className="flex flex-col gap-4 lg:sticky lg:top-24" aria-label="记账概览">
+              <section aria-labelledby="monthly-summary-title">
+                <div className="mb-2 flex h-10 items-center justify-between gap-3">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-sm"
+                    onClick={() => setMonthDate((date) => subMonths(date, 1))}
+                    aria-label="上个月"
+                    title="上个月"
+                  >
+                    <ChevronLeft />
+                  </Button>
+                  <h2 id="monthly-summary-title" className="text-base font-semibold">
+                    {format(monthDate, "yyyy年M月", { locale: zhCN })}
+                  </h2>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-sm"
+                    onClick={() => setMonthDate((date) => addMonths(date, 1))}
+                    aria-label="下个月"
+                    title="下个月"
+                  >
+                    <ChevronRight />
+                  </Button>
+                </div>
 
-              <div className="flex rounded-lg bg-muted/60 px-2 py-3">
-                <div className="min-w-0 flex-1 px-2">
-                  <p className="text-[11px] text-muted-foreground">支出</p>
-                  <p className="mt-0.5 truncate text-sm font-semibold tabular-nums sm:text-base">
-                    {money.format((data?.expenseCents ?? 0) / 100)}
-                  </p>
+                <div className="grid grid-cols-3 rounded-lg bg-muted/60 px-2 py-3">
+                  <div className="min-w-0 px-2">
+                    <p className="text-[11px] text-muted-foreground">支出</p>
+                    <p className="mt-0.5 truncate text-sm font-semibold tabular-nums sm:text-base">
+                      {money.format((data?.expenseCents ?? 0) / 100)}
+                    </p>
+                  </div>
+                  <div className="min-w-0 border-x border-border px-3">
+                    <p className="text-[11px] text-muted-foreground">收入</p>
+                    <p className="mt-0.5 truncate text-sm font-semibold tabular-nums sm:text-base">
+                      {money.format((data?.incomeCents ?? 0) / 100)}
+                    </p>
+                  </div>
+                  <div className="min-w-0 px-3">
+                    <p className="text-[11px] text-muted-foreground">结余</p>
+                    <p className="mt-0.5 truncate text-sm font-semibold tabular-nums sm:text-base">
+                      {money.format(((data?.incomeCents ?? 0) - (data?.expenseCents ?? 0)) / 100)}
+                    </p>
+                  </div>
                 </div>
-                <div className="min-w-0 flex-1 border-x border-border px-3">
-                  <p className="text-[11px] text-muted-foreground">收入</p>
-                  <p className="mt-0.5 truncate text-sm font-semibold tabular-nums sm:text-base">
-                    {money.format((data?.incomeCents ?? 0) / 100)}
-                  </p>
+              </section>
+
+              <section className="rounded-lg border border-border bg-card p-4 shadow-xs">
+                <div className="flex items-start gap-3">
+                  <span className="flex size-10 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary">
+                    <ReceiptText className="size-5" aria-hidden="true" />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <h2 className="text-base font-semibold">先记一笔今天的花费</h2>
+                    <p className="mt-1 text-sm text-muted-foreground">
+                      输入金额、选择分类，备注可以先不填。保存后会同步到首页时间线。
+                    </p>
+                  </div>
                 </div>
-                <div className="min-w-0 flex-1 px-3">
-                  <p className="text-[11px] text-muted-foreground">结余</p>
-                  <p className="mt-0.5 truncate text-sm font-semibold tabular-nums sm:text-base">
-                    {money.format(((data?.incomeCents ?? 0) - (data?.expenseCents ?? 0)) / 100)}
-                  </p>
-                </div>
-              </div>
+                <Button type="button" className="mt-4 w-full" onClick={() => setFormOpen(true)}>
+                  <Plus />
+                  记一笔
+                </Button>
+              </section>
+
+              {isLoading || !data ? (
+                <Skeleton className="h-24 w-full" />
+              ) : (
+                <AccountingLimits limits={data.limits} onSave={saveLimit} onDelete={deleteLimit} />
+              )}
             </section>
 
-            {isLoading || !data ? (
-              <Skeleton className="h-36 w-full" />
-            ) : (
-              <AccountingLimits limits={data.limits} onSave={saveLimit} onDelete={deleteLimit} />
-            )}
-
-            <section aria-labelledby="transaction-list-title">
+            <section aria-labelledby="transaction-list-title" className="min-w-0">
               <div className="mb-4 flex items-center justify-between gap-3">
-                <h2 id="transaction-list-title" className="text-base font-semibold">
-                  收支明细
-                </h2>
+                <div>
+                  <h2 id="transaction-list-title" className="text-base font-semibold">
+                    收支明细
+                  </h2>
+                  <p className="mt-0.5 text-xs text-muted-foreground">
+                    记录越及时，月底越清楚。
+                  </p>
+                </div>
                 <span className="text-xs text-muted-foreground">
                   {data?.transactions.length ?? 0} 笔
                 </span>
@@ -168,13 +187,17 @@ export function AccountingDashboard() {
                   <Skeleton className="h-16 w-full" />
                 </div>
               ) : transactionGroups.length === 0 ? (
-                <Empty className="min-h-40 p-6">
+                <Empty className="min-h-64 rounded-lg border border-dashed border-border p-6">
                   <EmptyHeader>
                     <EmptyMedia variant="icon">
                       <CircleDollarSign />
                     </EmptyMedia>
                     <EmptyTitle className="text-base">本月还没有账单</EmptyTitle>
                   </EmptyHeader>
+                  <Button type="button" onClick={() => setFormOpen(true)}>
+                    <Plus />
+                    记下第一笔
+                  </Button>
                 </Empty>
               ) : (
                 <div className="flex flex-col gap-6">
@@ -194,11 +217,11 @@ export function AccountingDashboard() {
                           </span>
                         </div>
 
-                        <div className="divide-y divide-border border-y border-border">
+                        <div className="divide-y divide-border rounded-lg border border-border bg-card px-3">
                           {transactions.map((transaction) => {
-                            const category = ACCOUNTING_CATEGORIES[transaction.type].find(
-                              (item) => item.code === transaction.category
-                            )
+                            const category =
+                              getAccountingCategory(transaction.type, transaction.category) ??
+                              ACCOUNTING_CATEGORIES[transaction.type][0]
                             const Icon = category?.icon ?? CircleDollarSign
                             const income = transaction.type === "income"
 
@@ -222,8 +245,7 @@ export function AccountingDashboard() {
                                     {transaction.note || category?.label || "其它"}
                                   </p>
                                   <p className="mt-0.5 text-xs text-muted-foreground">
-                                    {format(parseISO(transaction.occurredAt), "HH:mm")} ·{" "}
-                                    {category?.label}
+                                    {format(parseISO(transaction.occurredAt), "HH:mm")} · {category?.label}
                                   </p>
                                 </div>
                                 <div
@@ -254,15 +276,7 @@ export function AccountingDashboard() {
         ) : null}
       </main>
 
-      <Drawer open={formOpen} onOpenChange={setFormOpen} showSwipeHandle>
-        <DrawerContent className="mx-auto max-w-xl [--drawer-height:calc(100dvh-1rem)] sm:[--drawer-height:38rem]">
-          <DrawerHeader className="border-b border-border p-4 text-left">
-            <DrawerTitle className="text-lg">记一笔</DrawerTitle>
-            <DrawerDescription className="sr-only">新增一条收入或支出记录</DrawerDescription>
-          </DrawerHeader>
-          <AccountingForm onSubmit={addTransaction} onSuccess={() => setFormOpen(false)} />
-        </DrawerContent>
-      </Drawer>
+      <AccountingEntryDrawer open={formOpen} onOpenChange={setFormOpen} onSubmit={addTransaction} />
     </div>
   )
 }

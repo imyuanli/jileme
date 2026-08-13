@@ -8,6 +8,8 @@ import {
   StickyNote,
 } from "lucide-react"
 
+import type { TimelineEntryKind } from "@/lib/api/timeline"
+
 type TimelineKindStyle = {
   icon: LucideIcon
   className: string
@@ -45,6 +47,6 @@ export const TIMELINE_KIND_CONFIG = {
     className: "border-l-secondary bg-secondary/20",
     iconClassName: "bg-secondary text-secondary-foreground",
   },
-} satisfies Record<string, TimelineKindStyle>
+} satisfies Record<TimelineEntryKind, TimelineKindStyle>
 
 export type TimelineKind = keyof typeof TIMELINE_KIND_CONFIG

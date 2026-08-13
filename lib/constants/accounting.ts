@@ -98,3 +98,11 @@ export const ACCOUNTING_CATEGORY_CODES: Record<AccountingType, Set<string>> = {
   expense: new Set(ACCOUNTING_CATEGORIES.expense.map((category) => category.code)),
   income: new Set(ACCOUNTING_CATEGORIES.income.map((category) => category.code)),
 }
+
+export function getAccountingCategory(type: AccountingType, code: string) {
+  return ACCOUNTING_CATEGORIES[type].find((category) => category.code === code)
+}
+
+export function getAccountingCategoryLabel(type: AccountingType, code: string) {
+  return getAccountingCategory(type, code)?.label
+}

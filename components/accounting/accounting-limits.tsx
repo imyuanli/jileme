@@ -121,21 +121,41 @@ export function AccountingLimits({ limits, onSave, onDelete }: AccountingLimitsP
   if (!activeLimit) return null
 
   return (
-    <section className="rounded-lg bg-muted/60 p-3 sm:p-4" aria-labelledby="current-limit-title">
+    <section className="rounded-lg bg-muted/60 p-3" aria-labelledby="current-limit-title">
       <div className="flex items-center justify-between gap-3">
-        <h2 id="current-limit-title" className="text-sm font-semibold">
-          当前额度
-        </h2>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-sm"
-          onClick={openEditor}
-          aria-label={`设置${periodLabel}额度`}
-          title={`设置${periodLabel}额度`}
-        >
-          <Pencil />
-        </Button>
+        <div className="min-w-0">
+          <h2 id="current-limit-title" className="text-sm font-semibold">
+            当前额度
+          </h2>
+          <p className="mt-0.5 text-xs text-muted-foreground">
+            {activeLimit.amountCents
+              ? exceededCents > 0
+                ? `${periodLabel}已超出`
+                : `${periodLabel}还可以花`
+              : `${periodLabel}已支出`}
+          </p>
+        </div>
+        <div className="flex shrink-0 items-center gap-2">
+          <p className="text-lg font-semibold tabular-nums">
+            {money.format(
+              (activeLimit.amountCents
+                ? exceededCents > 0
+                  ? exceededCents
+                  : remainingCents
+                : activeLimit.spentCents) / 100
+            )}
+          </p>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            onClick={openEditor}
+            aria-label={`设置${periodLabel}额度`}
+            title={`设置${periodLabel}额度`}
+          >
+            <Pencil />
+          </Button>
+        </div>
       </div>
 
       <ToggleGroup
@@ -147,40 +167,21 @@ export function AccountingLimits({ limits, onSave, onDelete }: AccountingLimitsP
         aria-label="额度周期"
       >
         {ACCOUNTING_PERIODS.map((period) => (
-          <ToggleGroupItem key={period.value} value={period.value} className="h-8 flex-1">
+          <ToggleGroupItem key={period.value} value={period.value} className="h-7 flex-1 text-xs">
             {period.label}
           </ToggleGroupItem>
         ))}
       </ToggleGroup>
 
-      <div className="mt-3">
-        <p className="text-xs text-muted-foreground">
-          {activeLimit.amountCents
-            ? exceededCents > 0
-              ? `${periodLabel}已超出`
-              : `${periodLabel}还可以花`
-            : `${periodLabel}已支出`}
-        </p>
-        <p className="mt-0.5 text-2xl font-semibold tabular-nums">
-          {money.format(
-            (activeLimit.amountCents
-              ? exceededCents > 0
-                ? exceededCents
-                : remainingCents
-              : activeLimit.spentCents) / 100
-          )}
-        </p>
-
-        <div className="mt-3">
-          <Progress value={percentage} aria-label={`${periodLabel}额度使用进度`} />
-          <div className="mt-1.5 flex items-center justify-between gap-3 text-xs text-muted-foreground tabular-nums">
-            <span>已支出 {money.format(activeLimit.spentCents / 100)}</span>
-            <span>
-              {activeLimit.amountCents
-                ? `额度 ${money.format(activeLimit.amountCents / 100)}`
-                : "设置后查看剩余"}
-            </span>
-          </div>
+      <div className="mt-2">
+        <Progress value={percentage} aria-label={`${periodLabel}额度使用进度`} />
+        <div className="mt-1.5 flex items-center justify-between gap-3 text-xs text-muted-foreground tabular-nums">
+          <span>已支出 {money.format(activeLimit.spentCents / 100)}</span>
+          <span>
+            {activeLimit.amountCents
+              ? `额度 ${money.format(activeLimit.amountCents / 100)}`
+              : "设置后查看剩余"}
+          </span>
         </div>
       </div>
 
