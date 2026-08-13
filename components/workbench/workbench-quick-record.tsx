@@ -2,6 +2,7 @@
 
 import { Plus } from "lucide-react"
 
+import { useAccountingEntry } from "@/components/accounting/accounting-entry-provider"
 import { Button } from "@/components/ui/button"
 import {
   DropdownMenu,
@@ -14,11 +15,9 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { QUICK_RECORD_ACTIONS } from "@/lib/constants/workbench"
 
-type WorkbenchQuickRecordProps = {
-  onAccountingOpen: () => void
-}
+export function WorkbenchQuickRecord() {
+  const { openAccountingEntry } = useAccountingEntry()
 
-export function WorkbenchQuickRecord({ onAccountingOpen }: WorkbenchQuickRecordProps) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
@@ -37,7 +36,7 @@ export function WorkbenchQuickRecord({ onAccountingOpen }: WorkbenchQuickRecordP
 
             if (action.action === "openAccountingEntry") {
               return (
-                <DropdownMenuItem key={action.name} onClick={onAccountingOpen}>
+                <DropdownMenuItem key={action.name} onClick={openAccountingEntry}>
                   <ActionIcon aria-hidden="true" />
                   <span>{action.name}</span>
                 </DropdownMenuItem>

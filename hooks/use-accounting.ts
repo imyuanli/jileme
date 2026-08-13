@@ -5,10 +5,10 @@ import useSWR from "swr"
 import {
   createAccountingTransaction,
   getAccountingMonth,
-  removeAccountingLimit,
-  setAccountingLimit,
+  removeAccountingBudget,
+  setAccountingBudget,
   type CreateAccountingTransactionInput,
-  type SetAccountingLimitInput,
+  type SetAccountingBudgetInput,
 } from "@/lib/api/accounting"
 
 export function useAccounting(month: string) {
@@ -20,20 +20,20 @@ export function useAccounting(month: string) {
     await query.mutate()
   }
 
-  async function saveLimit(input: SetAccountingLimitInput) {
-    await setAccountingLimit(input)
+  async function saveBudget(input: SetAccountingBudgetInput) {
+    await setAccountingBudget(input)
     await query.mutate()
   }
 
-  async function deleteLimit(input: Pick<SetAccountingLimitInput, "period" | "periodStart">) {
-    await removeAccountingLimit(input.period, input.periodStart)
+  async function removeBudget() {
+    await removeAccountingBudget()
     await query.mutate()
   }
 
   return {
     ...query,
     addTransaction,
-    saveLimit,
-    deleteLimit,
+    saveBudget,
+    removeBudget,
   }
 }

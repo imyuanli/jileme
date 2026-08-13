@@ -119,7 +119,7 @@ export const ACCOUNTING_NAVIGATION = [
     action: "openAccountingEntry",
   },
   { label: "账本", href: "/accounting#ledger", icon: ReceiptText, active: true },
-  { label: "预算", href: "/accounting#limits", icon: ClipboardList, active: true },
+  { label: "预算", href: "/accounting#budget", icon: ClipboardList, active: true },
   { label: "统计", href: "#", icon: PieChart, active: false },
   { label: "分类", href: "#", icon: Tags, active: false },
   { label: "设置", href: "#", icon: Settings2, active: false },

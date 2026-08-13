@@ -13,10 +13,9 @@ export type AccountingTransaction = {
   occurredOn: string
 }
 
-export type AccountingLimitStatus = {
+export type AccountingBudgetStatus = {
   period: AccountingPeriod
-  periodStart: string
-  amountCents: number | null
+  amountCents: number
   spentCents: number
 }
 
@@ -25,7 +24,7 @@ export type AccountingMonthData = {
   incomeCents: number
   expenseCents: number
   transactions: AccountingTransaction[]
-  limits: AccountingLimitStatus[]
+  budget: AccountingBudgetStatus | null
 }
 
 export type CreateAccountingTransactionInput = {
@@ -36,9 +35,8 @@ export type CreateAccountingTransactionInput = {
   occurredAt: string
 }
 
-export type SetAccountingLimitInput = {
+export type SetAccountingBudgetInput = {
   period: AccountingPeriod
-  periodStart: string
   amountCents: number
 }
 
@@ -53,11 +51,10 @@ export function createAccountingTransaction(input: CreateAccountingTransactionIn
   )
 }
 
-export function setAccountingLimit(input: SetAccountingLimitInput) {
-  return fetcher.put<null, SetAccountingLimitInput>("/api/accounting/limits", input)
+export function setAccountingBudget(input: SetAccountingBudgetInput) {
+  return fetcher.put<null, SetAccountingBudgetInput>("/api/accounting/budget", input)
 }
 
-export function removeAccountingLimit(period: AccountingPeriod, periodStart: string) {
-  const params = new URLSearchParams({ period, periodStart })
-  return fetcher.delete<null>(`/api/accounting/limits?${params}`)
+export function removeAccountingBudget() {
+  return fetcher.delete<null>("/api/accounting/budget")
 }

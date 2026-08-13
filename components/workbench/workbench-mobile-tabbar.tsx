@@ -3,13 +3,13 @@
 import Link from "next/link"
 import { UserRound } from "lucide-react"
 
+import { useAccountingEntry } from "@/components/accounting/accounting-entry-provider"
 import { ACCOUNTING_NAVIGATION, WORKBENCH_NAVIGATION } from "@/lib/constants/workbench"
 import { cn } from "@/lib/utils"
 
 type WorkbenchMobileTabbarProps = {
   pathname: string
   isAccounting: boolean
-  onAccountingOpen: () => void
 }
 
 function isActivePath(pathname: string, href: string) {
@@ -18,11 +18,9 @@ function isActivePath(pathname: string, href: string) {
   return pathname === path || (path !== "/" && pathname.startsWith(`${path}/`))
 }
 
-export function WorkbenchMobileTabbar({
-  pathname,
-  isAccounting,
-  onAccountingOpen,
-}: WorkbenchMobileTabbarProps) {
+export function WorkbenchMobileTabbar({ pathname, isAccounting }: WorkbenchMobileTabbarProps) {
+  const { openAccountingEntry } = useAccountingEntry()
+
   if (isAccounting) {
     const mobileItems = ACCOUNTING_NAVIGATION.filter((item) =>
       ["概览", "快速记账", "账本", "预算"].includes(item.label)
@@ -39,7 +37,7 @@ export function WorkbenchMobileTabbar({
                 <button
                   key={item.label}
                   type="button"
-                  onClick={onAccountingOpen}
+                  onClick={openAccountingEntry}
                   className="flex min-h-14 flex-col items-center justify-center gap-1 rounded-md bg-primary text-[10px] font-medium text-primary-foreground transition-colors"
                 >
                   <Icon aria-hidden="true" />

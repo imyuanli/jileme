@@ -1,13 +1,14 @@
 import type { SupabaseClient } from "@supabase/supabase-js"
 
 import type {
-  AccountingLimitStatus,
+  AccountingBudgetStatus,
   AccountingMonthData,
   AccountingPeriod,
   AccountingTransaction,
   CreateAccountingTransactionInput,
-  SetAccountingLimitInput,
+  SetAccountingBudgetInput,
 } from "@/lib/api/accounting"
+import { getAccountingPeriodStarts } from "@/lib/server/accounting-period"
 
 type TransactionRow = {
   id: string
@@ -19,32 +20,9 @@ type TransactionRow = {
   occurred_on: string
 }
 
-type LimitRow = {
+type BudgetRow = {
   period: AccountingPeriod
-  period_start: string
   amount_cents: number
-}
-
-function shiftDate(dateKey: string, days: number) {
-  const date = new Date(`${dateKey}T00:00:00Z`)
-  date.setUTCDate(date.getUTCDate() + days)
-  return date.toISOString().slice(0, 10)
-}
-
-function getCurrentPeriodStarts() {
-  const today = new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Asia/Shanghai",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(new Date())
-  const weekday = new Date(`${today}T00:00:00Z`).getUTCDay()
-
-  return {
-    day: today,
-    week: shiftDate(today, weekday === 0 ? -6 : 1 - weekday),
-    month: `${today.slice(0, 7)}-01`,
-  }
 }
 
 function getNextMonth(month: string) {
@@ -72,14 +50,14 @@ export async function getAccountingMonth(
 ): Promise<AccountingMonthData> {
   const monthStart = `${month}-01`
   const nextMonthStart = getNextMonth(month)
-  const periodStarts = getCurrentPeriodStarts()
+  const periodStarts = getAccountingPeriodStarts()
   const firstCurrentPeriodStart = [
     periodStarts.day,
     periodStarts.week,
     periodStarts.month,
   ].sort()[0]
 
-  const [transactionsResult, spendingResult, limitsResult] = await Promise.all([
+  const [transactionsResult, spendingResult, budgetResult] = await Promise.all([
     supabase
       .from("accounting_transactions")
       .select("id,type,amount_cents,category,note,occurred_at,occurred_on")
@@ -96,37 +74,28 @@ export async function getAccountingMonth(
       .gte("occurred_on", firstCurrentPeriodStart)
       .lte("occurred_on", periodStarts.day),
     supabase
-      .from("accounting_limits")
-      .select("period,period_start,amount_cents")
+      .from("accounting_budget_settings")
+      .select("period,amount_cents")
       .eq("user_id", userId)
-      .or(
-        `and(period.eq.day,period_start.eq.${periodStarts.day}),and(period.eq.week,period_start.eq.${periodStarts.week}),and(period.eq.month,period_start.eq.${periodStarts.month})`
-      ),
+      .maybeSingle(),
   ])
 
-  if (transactionsResult.error || spendingResult.error || limitsResult.error) {
+  if (transactionsResult.error || spendingResult.error || budgetResult.error) {
     throw new Error("读取账单失败，请稍后再试")
   }
 
   const transactions = (transactionsResult.data as TransactionRow[]).map(mapTransaction)
   const spending = spendingResult.data as { amount_cents: number; occurred_on: string }[]
-  const limitRows = limitsResult.data as LimitRow[]
-  const periods: AccountingPeriod[] = ["day", "week", "month"]
-  const limits: AccountingLimitStatus[] = periods.map((period) => {
-    const row = limitRows.find(
-      (limit) => limit.period === period && limit.period_start === periodStarts[period]
-    )
-    const spentCents = spending
-      .filter((transaction) => transaction.occurred_on >= periodStarts[period])
-      .reduce((total, transaction) => total + Number(transaction.amount_cents), 0)
-
-    return {
-      period,
-      periodStart: periodStarts[period],
-      amountCents: row ? Number(row.amount_cents) : null,
-      spentCents,
-    }
-  })
+  const budgetRow = budgetResult.data as BudgetRow | null
+  const budget: AccountingBudgetStatus | null = budgetRow
+    ? {
+        period: budgetRow.period,
+        amountCents: Number(budgetRow.amount_cents),
+        spentCents: spending
+          .filter((transaction) => transaction.occurred_on >= periodStarts[budgetRow.period])
+          .reduce((total, transaction) => total + Number(transaction.amount_cents), 0),
+      }
+    : null
 
   return {
     month,
@@ -137,7 +106,7 @@ export async function getAccountingMonth(
       .filter((transaction) => transaction.type === "expense")
       .reduce((total, transaction) => total + transaction.amountCents, 0),
     transactions,
-    limits,
+    budget,
   }
 }
 
@@ -166,41 +135,30 @@ export async function createAccountingTransaction(
   return mapTransaction(data as TransactionRow)
 }
 
-export async function setAccountingLimit(
+export async function setAccountingBudget(
   supabase: SupabaseClient,
   userId: string,
-  input: SetAccountingLimitInput
+  input: SetAccountingBudgetInput
 ) {
-  const { error } = await supabase.from("accounting_limits").upsert(
+  const { error } = await supabase.from("accounting_budget_settings").upsert(
     {
       user_id: userId,
       period: input.period,
-      period_start: input.periodStart,
       amount_cents: input.amountCents,
       updated_at: new Date().toISOString(),
     },
-    { onConflict: "user_id,period,period_start" }
+    { onConflict: "user_id" }
   )
 
   if (error) {
-    throw new Error("保存额度失败，请稍后再试")
+    throw new Error("保存预算失败，请稍后再试")
   }
 }
 
-export async function removeAccountingLimit(
-  supabase: SupabaseClient,
-  userId: string,
-  period: AccountingPeriod,
-  periodStart: string
-) {
-  const { error } = await supabase
-    .from("accounting_limits")
-    .delete()
-    .eq("user_id", userId)
-    .eq("period", period)
-    .eq("period_start", periodStart)
+export async function removeAccountingBudget(supabase: SupabaseClient, userId: string) {
+  const { error } = await supabase.from("accounting_budget_settings").delete().eq("user_id", userId)
 
   if (error) {
-    throw new Error("删除额度失败，请稍后再试")
+    throw new Error("关闭预算失败，请稍后再试")
   }
 }

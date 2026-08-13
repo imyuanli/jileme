@@ -3,6 +3,7 @@
 import Link from "next/link"
 import { BookOpenText, ChevronLeft } from "lucide-react"
 
+import { useAccountingEntry } from "@/components/accounting/accounting-entry-provider"
 import {
   Sidebar,
   SidebarContent,
@@ -30,7 +31,6 @@ import {
 type WorkbenchSidebarProps = {
   pathname: string
   isAccounting: boolean
-  onAccountingOpen: () => void
 }
 
 function isActivePath(pathname: string, href: string) {
@@ -39,11 +39,9 @@ function isActivePath(pathname: string, href: string) {
   return pathname === path || (path !== "/" && pathname.startsWith(`${path}/`))
 }
 
-export function WorkbenchSidebar({
-  pathname,
-  isAccounting,
-  onAccountingOpen,
-}: WorkbenchSidebarProps) {
+export function WorkbenchSidebar({ pathname, isAccounting }: WorkbenchSidebarProps) {
+  const { openAccountingEntry } = useAccountingEntry()
+
   return (
     <Sidebar collapsible="none" className="hidden border-r border-sidebar-border lg:flex">
       <SidebarHeader className="p-4">
@@ -103,7 +101,7 @@ export function WorkbenchSidebar({
                     if (item.action === "openAccountingEntry") {
                       return (
                         <SidebarMenuItem key={item.label}>
-                          <SidebarMenuButton type="button" onClick={onAccountingOpen}>
+                          <SidebarMenuButton type="button" onClick={openAccountingEntry}>
                             <Icon aria-hidden="true" />
                             <span>{item.label}</span>
                           </SidebarMenuButton>
@@ -128,7 +126,7 @@ export function WorkbenchSidebar({
           <>
             <SidebarGroup>
               <SidebarGroupContent>
-                <WorkbenchQuickRecord onAccountingOpen={onAccountingOpen} />
+                <WorkbenchQuickRecord />
               </SidebarGroupContent>
             </SidebarGroup>
 
