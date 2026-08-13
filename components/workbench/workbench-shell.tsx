@@ -1,10 +1,13 @@
 "use client"
 
 import type { ReactNode } from "react"
+import { useState } from "react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
+import { mutate } from "swr"
 import { BookOpenText, Plus, UserRound } from "lucide-react"
 
+import { AccountingEntryDrawer } from "@/components/accounting/accounting-entry-drawer"
 import { Button } from "@/components/ui/button"
 import {
   DropdownMenu,
@@ -15,6 +18,8 @@ import {
   DropdownMenuShortcut,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
+import type { CreateAccountingTransactionInput } from "@/lib/api/accounting"
+import { createAccountingTransaction } from "@/lib/api/accounting"
 import { QUICK_RECORD_ACTIONS, WORKBENCH_NAVIGATION } from "@/lib/constants/workbench"
 import { cn } from "@/lib/utils"
 
@@ -27,7 +32,13 @@ function isActivePath(pathname: string, href: string) {
   return pathname === href || pathname.startsWith(`${href}/`)
 }
 
-function QuickRecordMenu({ mobile = false }: { mobile?: boolean }) {
+function QuickRecordMenu({
+  mobile = false,
+  onAccountingOpen,
+}: {
+  mobile?: boolean
+  onAccountingOpen: () => void
+}) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
@@ -59,7 +70,7 @@ function QuickRecordMenu({ mobile = false }: { mobile?: boolean }) {
             const ActionIcon = action.icon
 
             return action.active ? (
-              <DropdownMenuItem key={action.name} render={<Link href={action.href} />}>
+              <DropdownMenuItem key={action.name} onClick={onAccountingOpen}>
                 <ActionIcon />
                 <span>{action.name}</span>
               </DropdownMenuItem>
@@ -79,7 +90,16 @@ function QuickRecordMenu({ mobile = false }: { mobile?: boolean }) {
 
 export function WorkbenchShell({ children, email }: WorkbenchShellProps) {
   const pathname = usePathname()
+  const [accountingOpen, setAccountingOpen] = useState(false)
   const isHomePage = isActivePath(pathname, "/home")
+
+  async function handleAccountingSubmit(input: CreateAccountingTransactionInput) {
+    await createAccountingTransaction(input)
+    await Promise.all([
+      mutate((key) => typeof key === "string" && key.startsWith("/api/timeline?")),
+      mutate((key) => typeof key === "string" && key.startsWith("/api/accounting?")),
+    ])
+  }
 
   return (
     <div
@@ -108,7 +128,7 @@ export function WorkbenchShell({ children, email }: WorkbenchShellProps) {
           </Link>
 
           <div className="mt-7">
-            <QuickRecordMenu />
+            <QuickRecordMenu onAccountingOpen={() => setAccountingOpen(true)} />
           </div>
 
           <nav className="mt-6 flex flex-col gap-1" aria-label="工作台导航">
@@ -142,7 +162,6 @@ export function WorkbenchShell({ children, email }: WorkbenchShellProps) {
             <span className="truncate">{email}</span>
           </Link>
         </aside>
-
         <main
           className={cn(
             "min-w-0 flex-1",
@@ -155,6 +174,12 @@ export function WorkbenchShell({ children, email }: WorkbenchShellProps) {
         </main>
       </div>
 
+      <AccountingEntryDrawer
+        open={accountingOpen}
+        onOpenChange={setAccountingOpen}
+        onSubmit={handleAccountingSubmit}
+      />
+
       <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-background/95 px-3 pt-2 pb-[calc(0.6rem+env(safe-area-inset-bottom))] backdrop-blur-xl lg:hidden">
         <div className="mx-auto grid max-w-md grid-cols-5 items-end gap-1">
           {WORKBENCH_NAVIGATION.map((item) => {
@@ -162,7 +187,13 @@ export function WorkbenchShell({ children, email }: WorkbenchShellProps) {
             const active = isActivePath(pathname, item.href)
 
             if (item.primary) {
-              return <QuickRecordMenu key={item.href} mobile />
+              return (
+                <QuickRecordMenu
+                  key={item.href}
+                  mobile
+                  onAccountingOpen={() => setAccountingOpen(true)}
+                />
+              )
             }
 
             return (
