@@ -1,12 +1,8 @@
 import { cookies } from "next/headers"
 import { redirect } from "next/navigation"
 
+import type { CurrentUser } from "@/lib/api/user"
 import { createClient } from "@/lib/supabase/server"
-
-export type CurrentUser = {
-  id: string
-  email: string
-}
 
 function getEmail(claims: Record<string, unknown>) {
   return typeof claims.email === "string" ? claims.email : "已登录用户"

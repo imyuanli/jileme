@@ -5,16 +5,14 @@ import { addMonths, format, parseISO, subMonths } from "date-fns"
 import { zhCN } from "date-fns/locale"
 import {
   ArrowDownLeft,
-  ArrowLeft,
   ArrowUpRight,
   ChevronLeft,
   ChevronRight,
   CircleDollarSign,
   Plus,
   ReceiptText,
+  WalletCards,
 } from "lucide-react"
-import { useRouter } from "next/navigation"
-
 import { AccountingEntryDrawer } from "@/components/accounting/accounting-entry-drawer"
 import { AccountingLimits } from "@/components/accounting/accounting-limits"
 import { Button } from "@/components/ui/button"
@@ -32,7 +30,6 @@ const money = new Intl.NumberFormat("zh-CN", {
 })
 
 export function AccountingDashboard() {
-  const router = useRouter()
   const [monthDate, setMonthDate] = useState(() => new Date())
   const [formOpen, setFormOpen] = useState(false)
   const month = format(monthDate, "yyyy-MM")
@@ -50,39 +47,25 @@ export function AccountingDashboard() {
     return [...groups.entries()]
   }, [data?.transactions])
 
-  function handleBack() {
-    if (window.history.length > 1) {
-      router.back()
-      return
-    }
-
-    router.push("/modules")
-  }
-
   return (
-    <div className="min-h-dvh bg-background">
-      <header className="sticky top-0 z-30 border-b border-border bg-background/95 backdrop-blur-lg">
-        <div className="mx-auto flex w-full max-w-6xl items-center justify-between p-4 sm:p-6">
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            onClick={handleBack}
-            aria-label="返回"
-            title="返回"
-          >
-            <ArrowLeft />
-          </Button>
-          <h1 className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 text-base font-semibold">
-            记账
+    <div className="flex w-full flex-col gap-4 lg:gap-6">
+      <header className="flex flex-col gap-4 rounded-lg border border-border bg-card p-4 shadow-xs sm:p-5 lg:flex-row lg:items-end lg:justify-between">
+        <div className="min-w-0">
+          <p className="text-xs font-medium text-muted-foreground">记账控制台</p>
+          <h1 className="mt-1 text-2xl font-semibold tracking-[-0.04em] sm:text-3xl">
+            收支、账本和预算
           </h1>
-          <Button type="button" size="icon" onClick={() => setFormOpen(true)} aria-label="记一笔">
-            <Plus />
-          </Button>
+          <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">
+            先把今天的收入和支出记下来，首页时间线会同步展示真实记录。
+          </p>
         </div>
+        <Button type="button" onClick={() => setFormOpen(true)} className="lg:w-auto">
+          <Plus />
+          记一笔
+        </Button>
       </header>
 
-      <main className="mx-auto flex w-full max-w-6xl flex-col gap-4 px-4 py-3 pb-12 sm:px-6 sm:py-5 lg:grid lg:grid-cols-[minmax(20rem,24rem)_minmax(0,1fr)] lg:items-start lg:gap-6">
+      <main className="grid min-w-0 gap-4 lg:grid-cols-[minmax(20rem,24rem)_minmax(0,1fr)] lg:items-start lg:gap-6">
         {error ? (
           <div className="rounded-md bg-destructive/10 px-4 py-3 text-sm text-destructive lg:col-span-2">
             {error.message}
@@ -91,8 +74,24 @@ export function AccountingDashboard() {
 
         {!error ? (
           <>
-            <section className="flex flex-col gap-4 lg:sticky lg:top-24" aria-label="记账概览">
-              <section aria-labelledby="monthly-summary-title">
+            <section
+              id="overview"
+              className="flex scroll-mt-6 flex-col gap-4 lg:sticky lg:top-8"
+              aria-label="记账概览"
+            >
+              <section
+                aria-labelledby="monthly-summary-title"
+                className="rounded-lg border border-border bg-card p-4 shadow-xs"
+              >
+                <div className="mb-4 flex items-center gap-3">
+                  <span className="flex size-10 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary">
+                    <WalletCards aria-hidden="true" />
+                  </span>
+                  <div>
+                    <p className="text-xs text-muted-foreground">当前月份</p>
+                    <p className="text-sm font-medium">概览</p>
+                  </div>
+                </div>
                 <div className="mb-2 flex h-10 items-center justify-between gap-3">
                   <Button
                     type="button"
@@ -159,22 +158,30 @@ export function AccountingDashboard() {
                 </Button>
               </section>
 
-              {isLoading || !data ? (
-                <Skeleton className="h-24 w-full" />
-              ) : (
-                <AccountingLimits limits={data.limits} onSave={saveLimit} onDelete={deleteLimit} />
-              )}
+              <section id="limits" className="scroll-mt-6">
+                {isLoading || !data ? (
+                  <Skeleton className="h-24 w-full" />
+                ) : (
+                  <AccountingLimits
+                    limits={data.limits}
+                    onSave={saveLimit}
+                    onDelete={deleteLimit}
+                  />
+                )}
+              </section>
             </section>
 
-            <section aria-labelledby="transaction-list-title" className="min-w-0">
+            <section
+              id="ledger"
+              aria-labelledby="transaction-list-title"
+              className="min-w-0 scroll-mt-6 rounded-lg border border-border bg-card p-4 shadow-xs sm:p-5"
+            >
               <div className="mb-4 flex items-center justify-between gap-3">
                 <div>
                   <h2 id="transaction-list-title" className="text-base font-semibold">
                     收支明细
                   </h2>
-                  <p className="mt-0.5 text-xs text-muted-foreground">
-                    记录越及时，月底越清楚。
-                  </p>
+                  <p className="mt-0.5 text-xs text-muted-foreground">记录越及时，月底越清楚。</p>
                 </div>
                 <span className="text-xs text-muted-foreground">
                   {data?.transactions.length ?? 0} 笔
@@ -245,7 +252,8 @@ export function AccountingDashboard() {
                                     {transaction.note || category?.label || "其它"}
                                   </p>
                                   <p className="mt-0.5 text-xs text-muted-foreground">
-                                    {format(parseISO(transaction.occurredAt), "HH:mm")} · {category?.label}
+                                    {format(parseISO(transaction.occurredAt), "HH:mm")} ·{" "}
+                                    {category?.label}
                                   </p>
                                 </div>
                                 <div

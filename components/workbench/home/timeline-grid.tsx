@@ -2,9 +2,10 @@
 
 import { useState } from "react"
 import Link from "next/link"
-import { ChevronDown, ChevronUp } from "lucide-react"
+import { ChevronDown, ChevronUp, Clock3 } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
+import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty"
 import { TIMELINE_KIND_CONFIG } from "@/lib/constants/timeline"
 import type { TimelineEntry } from "@/lib/api/timeline"
 import { cn } from "@/lib/utils"
@@ -157,12 +158,18 @@ export function TimelineGrid({ entries }: { entries: TimelineEntry[] }) {
   return (
     <section
       aria-label="当天记录时间线"
-      className="min-h-0 min-w-0 flex-1 -mr-4 overflow-y-auto overscroll-contain pr-4 [scrollbar-gutter:stable] sm:-mr-6 sm:pr-6 lg:-mr-10 lg:pr-10 xl:-mr-12 xl:pr-12"
+      className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain pr-1 [scrollbar-gutter:stable]"
     >
       {entries.length === 0 ? (
-        <p className="flex h-full items-center justify-center text-sm text-muted-foreground">
-          这天还没有真实记录，点新建记录开始
-        </p>
+        <Empty className="h-full min-h-72 border border-dashed border-border bg-muted/20 p-6">
+          <EmptyHeader>
+            <EmptyMedia variant="icon">
+              <Clock3 />
+            </EmptyMedia>
+            <EmptyTitle className="text-base">这天还没有真实记录</EmptyTitle>
+            <EmptyDescription>之后这里会按时间展示当天发生的事。</EmptyDescription>
+          </EmptyHeader>
+        </Empty>
       ) : (
         <div className="flex min-w-0 flex-col gap-3">
           {activityGroups.map((block) => (
