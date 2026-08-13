@@ -1,21 +1,13 @@
 "use client"
 
 import { useState } from "react"
+import Link from "next/link"
 import { ChevronDown, ChevronUp } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
-import { TIMELINE_KIND_CONFIG, type TimelineKind } from "@/lib/constants/timeline"
+import { TIMELINE_KIND_CONFIG } from "@/lib/constants/timeline"
+import type { TimelineEntry } from "@/lib/api/timeline"
 import { cn } from "@/lib/utils"
-
-export type TimelineEntry = {
-  id: string
-  dateKey: string
-  kind: TimelineKind
-  startMinutes: number
-  endMinutes?: number
-  title: string
-  detail?: string
-}
 
 type ActivityBlock = {
   entries: TimelineEntry[]
@@ -42,6 +34,7 @@ function EventCard({ entry }: { entry: TimelineEntry }) {
     <article
       className={cn(
         "grid min-h-12 shrink-0 grid-cols-[1.5rem_minmax(0,1fr)] items-center gap-2 rounded-md border border-border/20 border-l-4 px-2.5 py-2 text-card-foreground",
+        entry.href && "transition-colors hover:bg-muted/70",
         style.className
       )}
     >
@@ -54,16 +47,33 @@ function EventCard({ entry }: { entry: TimelineEntry }) {
         <Icon className="size-3.5" aria-hidden="true" />
       </span>
       <div className="min-w-0">
-        <h3 className="truncate text-xs leading-4 font-semibold">{entry.title}</h3>
-        <div className="mt-0.5 flex min-w-0 items-center gap-1.5 text-[10px] leading-3 text-muted-foreground">
-          <time className="shrink-0">{timeLabel}</time>
-          {entry.detail ? (
-            <>
-              <span aria-hidden="true">·</span>
-              <span className="truncate">{entry.detail}</span>
-            </>
-          ) : null}
-        </div>
+        {entry.href ? (
+          <Link href={entry.href} className="block min-w-0 focus-visible:outline-none">
+            <h3 className="truncate text-xs leading-4 font-semibold">{entry.title}</h3>
+            <div className="mt-0.5 flex min-w-0 items-center gap-1.5 text-[10px] leading-3 text-muted-foreground">
+              <time className="shrink-0">{timeLabel}</time>
+              {entry.detail ? (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <span className="truncate">{entry.detail}</span>
+                </>
+              ) : null}
+            </div>
+          </Link>
+        ) : (
+          <>
+            <h3 className="truncate text-xs leading-4 font-semibold">{entry.title}</h3>
+            <div className="mt-0.5 flex min-w-0 items-center gap-1.5 text-[10px] leading-3 text-muted-foreground">
+              <time className="shrink-0">{timeLabel}</time>
+              {entry.detail ? (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <span className="truncate">{entry.detail}</span>
+                </>
+              ) : null}
+            </div>
+          </>
+        )}
       </div>
     </article>
   )
@@ -151,7 +161,7 @@ export function TimelineGrid({ entries }: { entries: TimelineEntry[] }) {
     >
       {entries.length === 0 ? (
         <p className="flex h-full items-center justify-center text-sm text-muted-foreground">
-          当天没有任何活动
+          这天还没有真实记录，点新建记录开始
         </p>
       ) : (
         <div className="flex min-w-0 flex-col gap-3">
