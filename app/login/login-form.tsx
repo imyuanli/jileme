@@ -42,7 +42,7 @@ export function LoginForm() {
         email,
         password,
       })
-      router.replace("/workbench")
+      router.replace("/console")
       router.refresh()
     } catch (error) {
       setMessage(getErrorMessage(error))
@@ -58,7 +58,7 @@ export function LoginForm() {
           登录 jileme
         </CardTitle>
         <CardDescription className="text-stone-600">
-          先用邮箱和密码进入你的记录工作台。
+          先用邮箱和密码进入你的记录控制台。
         </CardDescription>
       </CardHeader>
       <CardContent>
@@ -97,7 +97,7 @@ export function LoginForm() {
             disabled={pending}
             className="h-11 w-full rounded-full bg-stone-950 text-[#fffaf0] hover:bg-stone-800"
           >
-            {pending ? "登录中..." : "进入工作台"}
+            {pending ? "登录中..." : "进入控制台"}
             <ArrowRight />
           </Button>
         </form>

@@ -20,7 +20,7 @@ import { Spinner } from "@/components/ui/spinner"
 import { useUser } from "@/hooks/use-user"
 import { fetcher } from "@/lib/request"
 
-export function WorkbenchUserMenu() {
+export function ConsoleUserMenu() {
   const router = useRouter()
   const { isMobile } = useSidebar()
   const { user, error, isLoading, clearUser } = useUser()
@@ -83,7 +83,7 @@ export function WorkbenchUserMenu() {
         </DropdownMenuGroup>
         <DropdownMenuSeparator />
         <DropdownMenuGroup>
-          <DropdownMenuItem render={<Link href="/me" />}>
+          <DropdownMenuItem render={<Link href="/console/me" />}>
             <UserRound aria-hidden="true" />
             <span>账号设置</span>
           </DropdownMenuItem>

@@ -1,14 +1,11 @@
 "use client"
 
 import Link from "next/link"
+import { usePathname } from "next/navigation"
 import { UserRound } from "lucide-react"
 
-import { WORKBENCH_NAVIGATION } from "@/lib/constants/workbench"
+import { CONSOLE_NAVIGATION } from "@/lib/constants/console"
 import { cn } from "@/lib/utils"
-
-type WorkbenchMobileTabbarProps = {
-  pathname: string
-}
 
 function isActivePath(pathname: string, href: string) {
   const path = href.split("#")[0]
@@ -16,11 +13,13 @@ function isActivePath(pathname: string, href: string) {
   return pathname === path || (path !== "/" && pathname.startsWith(`${path}/`))
 }
 
-export function WorkbenchMobileTabbar({ pathname }: WorkbenchMobileTabbarProps) {
+export function ConsoleMobileTabbar() {
+  const pathname = usePathname()
+
   return (
-    <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-background/95 px-3 pt-2 pb-[calc(0.6rem+env(safe-area-inset-bottom))] backdrop-blur-xl lg:hidden">
+    <nav className="shrink-0 border-t border-border bg-background/95 px-3 pt-2 pb-[calc(0.6rem+env(safe-area-inset-bottom))] backdrop-blur-xl lg:hidden">
       <div className="mx-auto grid max-w-md grid-cols-4 items-end gap-1">
-        {WORKBENCH_NAVIGATION.map((item) => {
+        {CONSOLE_NAVIGATION.map((item) => {
           const Icon = item.icon
 
           return (
@@ -41,10 +40,10 @@ export function WorkbenchMobileTabbar({ pathname }: WorkbenchMobileTabbarProps) 
           )
         })}
         <Link
-          href="/me"
+          href="/console/me"
           className={cn(
             "flex min-h-14 flex-col items-center justify-center gap-1 rounded-md text-[10px] font-medium transition-colors",
-            isActivePath(pathname, "/me")
+            isActivePath(pathname, "/console/me")
               ? "bg-muted text-foreground"
               : "text-muted-foreground hover:bg-muted/50 hover:text-foreground"
           )}

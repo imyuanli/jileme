@@ -2,8 +2,8 @@
 
 import { useState } from "react"
 
-import { CalendarControls } from "@/components/workbench/home/calendar-controls"
-import { TimelineGrid } from "@/components/workbench/home/timeline-grid"
+import { CalendarControls } from "@/components/console/home/calendar-controls"
+import { TimelineGrid } from "@/components/console/home/timeline-grid"
 import { Card, CardContent, CardHeader } from "@/components/ui/card"
 import { Skeleton } from "@/components/ui/skeleton"
 import { useTimelineDay } from "@/hooks/use-timeline"

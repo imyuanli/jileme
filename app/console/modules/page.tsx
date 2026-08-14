@@ -2,7 +2,7 @@ import Link from "next/link"
 
 import { Badge } from "@/components/ui/badge"
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { RECORD_MODULES } from "@/lib/constants/workbench"
+import { RECORD_MODULES } from "@/lib/constants/console"
 import { cn } from "@/lib/utils"
 
 export default function ModulesPage() {

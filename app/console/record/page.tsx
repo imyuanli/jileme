@@ -13,8 +13,20 @@ import {
 import { cn } from "@/lib/utils"
 
 const actions = [
-  { name: "记一笔", href: "/accounting", description: "记录收入或支出", icon: CircleDollarSign, active: true },
-  { name: "写日记", href: "#", description: "补一句今天发生的事", icon: BookOpenText, active: false },
+  {
+    name: "记一笔",
+    href: "/accounting",
+    description: "记录收入或支出",
+    icon: CircleDollarSign,
+    active: true,
+  },
+  {
+    name: "写日记",
+    href: "#",
+    description: "补一句今天发生的事",
+    icon: BookOpenText,
+    active: false,
+  },
   { name: "记心情", href: "#", description: "标记今天的状态", icon: Heart, active: false },
   { name: "写随笔", href: "#", description: "收纳一个碎片想法", icon: StickyNote, active: false },
   { name: "打卡", href: "#", description: "完成一个习惯", icon: CheckCircle2, active: false },

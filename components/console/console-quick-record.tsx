@@ -13,9 +13,9 @@ import {
   DropdownMenuShortcut,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import { QUICK_RECORD_ACTIONS } from "@/lib/constants/workbench"
+import { QUICK_RECORD_ACTIONS } from "@/lib/constants/console"
 
-export function WorkbenchQuickRecord() {
+export function ConsoleQuickRecord() {
   const { openAccountingEntry } = useAccountingEntry()
 
   return (
