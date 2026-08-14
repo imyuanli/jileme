@@ -124,3 +124,7 @@ export const ACCOUNTING_NAVIGATION = [
   { label: "分类", href: "#", icon: Tags, active: false },
   { label: "设置", href: "#", icon: Settings2, active: false },
 ]
+
+export const ACCOUNTING_MOBILE_NAVIGATION = ACCOUNTING_NAVIGATION.filter((item) =>
+  ["概览", "快速记账", "账本", "预算"].includes(item.label)
+)

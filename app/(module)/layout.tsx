@@ -6,5 +6,5 @@ import { requireCurrentUser } from "@/lib/server/auth"
 export default async function ModuleLayout({ children }: { children: ReactNode }) {
   await requireCurrentUser()
 
-  return <WorkbenchShell>{children}</WorkbenchShell>
+  return <WorkbenchShell contentMode="module">{children}</WorkbenchShell>
 }
