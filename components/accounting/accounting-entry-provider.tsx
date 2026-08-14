@@ -25,6 +25,12 @@ export function useAccountingEntry() {
 
 export function AccountingEntryProvider({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false)
+  const [formSessionId, setFormSessionId] = useState(0)
+
+  function openAccountingEntry() {
+    setFormSessionId((current) => current + 1)
+    setOpen(true)
+  }
 
   async function handleSubmit(input: CreateAccountingTransactionInput) {
     await createAccountingTransaction(input)
@@ -35,9 +41,14 @@ export function AccountingEntryProvider({ children }: { children: ReactNode }) {
   }
 
   return (
-    <AccountingEntryContext.Provider value={{ openAccountingEntry: () => setOpen(true) }}>
+    <AccountingEntryContext.Provider value={{ openAccountingEntry }}>
       {children}
-      <AccountingEntryDrawer open={open} onOpenChange={setOpen} onSubmit={handleSubmit} />
+      <AccountingEntryDrawer
+        open={open}
+        formSessionId={formSessionId}
+        onOpenChange={setOpen}
+        onSubmit={handleSubmit}
+      />
     </AccountingEntryContext.Provider>
   )
 }

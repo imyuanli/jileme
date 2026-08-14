@@ -20,18 +20,21 @@ import type { CreateAccountingTransactionInput } from "@/lib/api/accounting"
 
 type AccountingEntryDrawerProps = {
   open: boolean
+  formSessionId: number
   onOpenChange: (open: boolean) => void
   onSubmit: (input: CreateAccountingTransactionInput) => Promise<void>
   onSuccess?: () => void
-  title?: string
 }
+
+const TITLE = "记一笔"
+const DESCRIPTION = "新增一条收入或支出记录"
 
 export function AccountingEntryDrawer({
   open,
+  formSessionId,
   onOpenChange,
   onSubmit,
   onSuccess,
-  title = "记一笔",
 }: AccountingEntryDrawerProps) {
   const isMobile = useIsMobile()
 
@@ -45,10 +48,10 @@ export function AccountingEntryDrawer({
       <Drawer open={open} onOpenChange={onOpenChange} showSwipeHandle>
         <DrawerContent className="mx-auto max-w-xl [--drawer-height:calc(100dvh-1rem)]">
           <DrawerHeader className="border-b border-border p-4 text-left">
-            <DrawerTitle className="text-lg">{title}</DrawerTitle>
-            <DrawerDescription className="sr-only">新增一条收入或支出记录</DrawerDescription>
+            <DrawerTitle>{TITLE}</DrawerTitle>
+            <DrawerDescription>{DESCRIPTION}</DrawerDescription>
           </DrawerHeader>
-          <AccountingForm onSubmit={onSubmit} onSuccess={handleSuccess} />
+          <AccountingForm key={formSessionId} onSubmit={onSubmit} onSuccess={handleSuccess} />
         </DrawerContent>
       </Drawer>
     )
@@ -56,12 +59,12 @@ export function AccountingEntryDrawer({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="flex max-h-[calc(100dvh-4rem)] max-w-xl grid-rows-none flex-col gap-0 overflow-hidden p-0">
-        <DialogHeader className="border-b border-border px-6 py-5 text-center">
-          <DialogTitle className="text-lg">{title}</DialogTitle>
-          <DialogDescription className="sr-only">新增一条收入或支出记录</DialogDescription>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>{TITLE}</DialogTitle>
+          <DialogDescription>{DESCRIPTION}</DialogDescription>
         </DialogHeader>
-        <AccountingForm onSubmit={onSubmit} onSuccess={handleSuccess} />
+        <AccountingForm key={formSessionId} onSubmit={onSubmit} onSuccess={handleSuccess} />
       </DialogContent>
     </Dialog>
   )

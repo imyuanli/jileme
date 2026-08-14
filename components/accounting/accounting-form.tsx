@@ -1,191 +1,275 @@
 "use client"
 
-import { type FormEvent, useState } from "react"
-import { CalendarClock, Check, Loader2 } from "lucide-react"
+import { zodResolver } from "@hookform/resolvers/zod"
+import { format } from "date-fns"
+import { CheckIcon } from "lucide-react"
+import { Controller, useForm, useWatch } from "react-hook-form"
+import * as z from "zod"
 
+import { DatePicker } from "@/components/date-picker"
 import { Button } from "@/components/ui/button"
-import { Field, FieldError, FieldLabel } from "@/components/ui/field"
-import { Input } from "@/components/ui/input"
+import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field"
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupInput,
+  InputGroupText,
+} from "@/components/ui/input-group"
 import {
   Select,
   SelectContent,
+  SelectGroup,
   SelectItem,
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
+import { Spinner } from "@/components/ui/spinner"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import type { AccountingType, CreateAccountingTransactionInput } from "@/lib/api/accounting"
-import { ACCOUNTING_CATEGORIES } from "@/lib/constants/accounting"
+import { ACCOUNTING_CATEGORIES, ACCOUNTING_CATEGORY_CODES } from "@/lib/constants/accounting"
 import { RequestError } from "@/lib/request"
+import { Textarea } from "@/components/ui/textarea"
+
+const accountingFormSchema = z
+  .object({
+    type: z.enum(["expense", "income"]),
+    amount: z
+      .string()
+      .trim()
+      .min(1, "请输入金额")
+      .regex(/^\d+(\.\d{1,2})?$/, "金额最多保留两位小数")
+      .refine((value) => Number(value) > 0, "金额必须大于 0")
+      .refine((value) => Number(value) <= 999999999.99, "金额超出可记录范围"),
+    category: z.string().min(1, "请选择收支分类"),
+    occurredOn: z.date({ error: "请选择正确的记账日期" }),
+    note: z.string().trim().max(200, "备注最多 200 个字"),
+  })
+  .superRefine((values, context) => {
+    if (!ACCOUNTING_CATEGORY_CODES[values.type].has(values.category)) {
+      context.addIssue({
+        code: "custom",
+        path: ["category"],
+        message: "请选择正确的收支分类",
+      })
+    }
+  })
+
+type AccountingFormValues = z.infer<typeof accountingFormSchema>
 
 type AccountingFormProps = {
   onSubmit: (input: CreateAccountingTransactionInput) => Promise<void>
   onSuccess?: () => void
 }
 
+function createDefaultOccurredOn() {
+  return new Date()
+}
+
+function isAccountingType(value: unknown): value is AccountingType {
+  return value === "expense" || value === "income"
+}
+
 export function AccountingForm({ onSubmit, onSuccess }: AccountingFormProps) {
-  const [type, setType] = useState<AccountingType>("expense")
-  const [category, setCategory] = useState(ACCOUNTING_CATEGORIES.expense[0].code)
-  const [pending, setPending] = useState(false)
-  const [message, setMessage] = useState("")
-  const [occurredAt, setOccurredAt] = useState(() => {
-    const now = new Date()
-    return new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 16)
+  const form = useForm<AccountingFormValues>({
+    resolver: zodResolver(accountingFormSchema),
+    defaultValues: {
+      type: "expense",
+      amount: "",
+      category: ACCOUNTING_CATEGORIES.expense[0].code,
+      occurredOn: createDefaultOccurredOn(),
+      note: "",
+    },
   })
 
+  const type = useWatch({ control: form.control, name: "type" })
+  const category = useWatch({ control: form.control, name: "category" })
   const categories = ACCOUNTING_CATEGORIES[type]
   const selectedCategory = categories.find((item) => item.code === category) ?? categories[0]
   const SelectedCategoryIcon = selectedCategory.icon
 
-  function handleTypeChange(value: unknown[]) {
-    const nextType = value[0]
-    if (nextType !== "expense" && nextType !== "income") return
-
-    setType(nextType)
-    setCategory(ACCOUNTING_CATEGORIES[nextType][0].code)
-  }
-
-  function handleCategoryChange(value: unknown) {
-    if (typeof value === "string" && categories.some((item) => item.code === value)) {
-      setCategory(value)
-    }
-  }
-
-  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    const formData = new FormData(event.currentTarget)
-    const amount = Number(formData.get("amount"))
-
-    if (!Number.isFinite(amount) || amount <= 0) {
-      setMessage("请输入正确的金额")
-      return
-    }
-
-    setPending(true)
-    setMessage("")
+  async function handleSubmit(values: AccountingFormValues) {
+    form.clearErrors("root")
 
     try {
       await onSubmit({
-        type,
-        category,
-        amountCents: Math.round(amount * 100),
-        note: String(formData.get("note") ?? ""),
-        occurredAt: new Date(occurredAt).toISOString(),
+        type: values.type,
+        category: values.category,
+        amountCents: Math.round(Number(values.amount) * 100),
+        note: values.note,
+        occurredOn: format(values.occurredOn, "yyyy-MM-dd"),
       })
       onSuccess?.()
     } catch (error) {
-      setMessage(
-        error instanceof RequestError || error instanceof Error
-          ? error.message
-          : "保存失败，请稍后再试"
-      )
-    } finally {
-      setPending(false)
+      form.setError("root", {
+        message:
+          error instanceof RequestError || error instanceof Error
+            ? error.message
+            : "保存失败，请稍后再试",
+      })
     }
   }
 
   return (
-    <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
-      <div className="flex-1 overflow-y-auto px-4 py-5">
-        <div className="flex flex-col gap-5">
-          <ToggleGroup
-            value={[type]}
-            onValueChange={handleTypeChange}
-            spacing={0}
-            variant="outline"
-            className="flex w-full bg-background"
-            aria-label="收支类型"
-          >
-            <ToggleGroupItem value="expense" className="h-10 flex-1">
-              支出
-            </ToggleGroupItem>
-            <ToggleGroupItem value="income" className="h-10 flex-1">
-              收入
-            </ToggleGroupItem>
-          </ToggleGroup>
+    <form onSubmit={form.handleSubmit(handleSubmit)} className="flex min-h-0 flex-1 flex-col">
+      <FieldGroup>
+        <Controller
+          name="type"
+          control={form.control}
+          render={({ field, fieldState }) => (
+            <Field data-invalid={fieldState.invalid}>
+              <FieldLabel id="accounting-type-label" className="sr-only">
+                收支类型
+              </FieldLabel>
+              <ToggleGroup
+                value={[field.value]}
+                onValueChange={(values) => {
+                  const nextType = values[0]
+                  if (!isAccountingType(nextType)) return
 
-          <Field>
-            <FieldLabel htmlFor="accounting-amount">金额</FieldLabel>
-            <div className="relative">
-              <span className="absolute inset-y-0 left-3 flex items-center text-xl font-semibold">
-                ¥
-              </span>
-              <Input
-                id="accounting-amount"
-                name="amount"
-                type="number"
-                inputMode="decimal"
-                min="0.01"
-                max="999999999.99"
-                step="0.01"
-                placeholder="0.00"
-                autoFocus
-                required
-                className="h-14 pl-9 text-2xl font-semibold tabular-nums shadow-none md:text-2xl"
+                  field.onChange(nextType)
+                  form.setValue("category", ACCOUNTING_CATEGORIES[nextType][0].code, {
+                    shouldDirty: true,
+                    shouldValidate: true,
+                  })
+                }}
+                spacing={0}
+                variant="outline"
+                className="flex w-full"
+                aria-labelledby="accounting-type-label"
+              >
+                <ToggleGroupItem value="expense" className="flex-1">
+                  支出
+                </ToggleGroupItem>
+                <ToggleGroupItem value="income" className="flex-1">
+                  收入
+                </ToggleGroupItem>
+              </ToggleGroup>
+              {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
+            </Field>
+          )}
+        />
+
+        <Controller
+          name="amount"
+          control={form.control}
+          render={({ field, fieldState }) => (
+            <Field data-invalid={fieldState.invalid}>
+              <FieldLabel htmlFor="accounting-amount">金额</FieldLabel>
+              <InputGroup>
+                <InputGroupAddon>
+                  <InputGroupText>¥</InputGroupText>
+                </InputGroupAddon>
+                <InputGroupInput
+                  {...field}
+                  id="accounting-amount"
+                  type="number"
+                  inputMode="decimal"
+                  min="0.01"
+                  max="999999999.99"
+                  step="0.01"
+                  placeholder="0.00"
+                  autoFocus
+                  required
+                  aria-invalid={fieldState.invalid}
+                />
+              </InputGroup>
+              {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
+            </Field>
+          )}
+        />
+
+        <Controller
+          name="category"
+          control={form.control}
+          render={({ field, fieldState }) => (
+            <Field data-invalid={fieldState.invalid}>
+              <FieldLabel htmlFor="accounting-category">分类</FieldLabel>
+              <Select
+                name={field.name}
+                value={field.value}
+                onValueChange={(value) => {
+                  if (typeof value === "string") field.onChange(value)
+                }}
+              >
+                <SelectTrigger
+                  id="accounting-category"
+                  className="w-full"
+                  aria-invalid={fieldState.invalid}
+                >
+                  <SelectValue>
+                    <SelectedCategoryIcon aria-hidden="true" />
+                    {selectedCategory.label}
+                  </SelectValue>
+                </SelectTrigger>
+                <SelectContent align="start">
+                  <SelectGroup>
+                    {categories.map((item) => {
+                      const Icon = item.icon
+
+                      return (
+                        <SelectItem key={item.code} value={item.code}>
+                          <Icon aria-hidden="true" />
+                          {item.label}
+                        </SelectItem>
+                      )
+                    })}
+                  </SelectGroup>
+                </SelectContent>
+              </Select>
+              {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
+            </Field>
+          )}
+        />
+
+        <Controller
+          name="occurredOn"
+          control={form.control}
+          render={({ field, fieldState }) => (
+            <Field data-invalid={fieldState.invalid}>
+              <FieldLabel htmlFor="accounting-date">日期</FieldLabel>
+              <DatePicker
+                id="accounting-date"
+                value={field.value}
+                onChange={field.onChange}
+                aria-invalid={fieldState.invalid}
               />
-            </div>
-          </Field>
+              {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
+            </Field>
+          )}
+        />
 
-          <Field>
-            <FieldLabel htmlFor="accounting-category">分类</FieldLabel>
-            <Select value={category} onValueChange={handleCategoryChange}>
-              <SelectTrigger id="accounting-category" className="h-11 w-full shadow-none">
-                <SelectValue>
-                  <SelectedCategoryIcon className="size-4" aria-hidden="true" />
-                  {selectedCategory.label}
-                </SelectValue>
-              </SelectTrigger>
-              <SelectContent align="start">
-                {categories.map((item) => {
-                  const Icon = item.icon
-
-                  return (
-                    <SelectItem key={item.code} value={item.code}>
-                      <Icon className="size-4 text-muted-foreground" aria-hidden="true" />
-                      {item.label}
-                    </SelectItem>
-                  )
-                })}
-              </SelectContent>
-            </Select>
-          </Field>
-
-          <Field>
-            <FieldLabel htmlFor="accounting-time">时间</FieldLabel>
-            <div className="relative">
-              <CalendarClock className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                id="accounting-time"
-                type="datetime-local"
-                value={occurredAt}
-                onChange={(event) => setOccurredAt(event.target.value)}
-                required
-                className="h-11 pl-9 shadow-none"
+        <Controller
+          name="note"
+          control={form.control}
+          render={({ field, fieldState }) => (
+            <Field data-invalid={fieldState.invalid}>
+              <FieldLabel htmlFor="accounting-note">备注</FieldLabel>
+              <Textarea
+                {...field}
+                id="accounting-note"
+                maxLength={200}
+                placeholder="可不填"
+                aria-invalid={fieldState.invalid}
+                className="resize-none"
               />
-            </div>
-          </Field>
+              {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
+            </Field>
+          )}
+        />
 
-          <Field>
-            <FieldLabel htmlFor="accounting-note">备注</FieldLabel>
-            <Input
-              id="accounting-note"
-              name="note"
-              maxLength={200}
-              placeholder="可不填"
-              className="h-11 shadow-none"
-            />
-          </Field>
+        {form.formState.errors.root?.message ? (
+          <FieldError>{form.formState.errors.root.message}</FieldError>
+        ) : null}
 
-          {message ? <FieldError>{message}</FieldError> : null}
-        </div>
-      </div>
-
-      <div className="shrink-0 border-t border-border bg-background p-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
-        <Button type="submit" size="lg" disabled={pending} className="h-12 w-full">
-          {pending ? <Loader2 className="animate-spin" /> : <Check />}
-          {pending ? "保存中" : "保存"}
+        <Button type="submit" size="lg" disabled={form.formState.isSubmitting} className="w-full">
+          {form.formState.isSubmitting ? (
+            <Spinner data-icon="inline-start" />
+          ) : (
+            <CheckIcon data-icon="inline-start" />
+          )}
+          {form.formState.isSubmitting ? "保存中" : "保存"}
         </Button>
-      </div>
+      </FieldGroup>
     </form>
   )
 }

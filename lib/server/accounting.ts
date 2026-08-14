@@ -16,8 +16,8 @@ type TransactionRow = {
   amount_cents: number
   category: string
   note: string
-  occurred_at: string
   occurred_on: string
+  created_at: string
 }
 
 type BudgetRow = {
@@ -38,8 +38,8 @@ function mapTransaction(row: TransactionRow): AccountingTransaction {
     amountCents: Number(row.amount_cents),
     category: row.category,
     note: row.note,
-    occurredAt: row.occurred_at,
     occurredOn: row.occurred_on,
+    createdAt: row.created_at,
   }
 }
 
@@ -60,11 +60,11 @@ export async function getAccountingMonth(
   const [transactionsResult, spendingResult, budgetResult] = await Promise.all([
     supabase
       .from("accounting_transactions")
-      .select("id,type,amount_cents,category,note,occurred_at,occurred_on")
+      .select("id,type,amount_cents,category,note,occurred_on,created_at")
       .eq("user_id", userId)
       .gte("occurred_on", monthStart)
       .lt("occurred_on", nextMonthStart)
-      .order("occurred_at", { ascending: false })
+      .order("created_at", { ascending: false })
       .limit(1000),
     supabase
       .from("accounting_transactions")
@@ -123,9 +123,9 @@ export async function createAccountingTransaction(
       amount_cents: input.amountCents,
       category: input.category,
       note: input.note,
-      occurred_at: input.occurredAt,
+      occurred_on: input.occurredOn,
     })
-    .select("id,type,amount_cents,category,note,occurred_at,occurred_on")
+    .select("id,type,amount_cents,category,note,occurred_on,created_at")
     .single()
 
   if (error) {

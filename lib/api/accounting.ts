@@ -9,8 +9,8 @@ export type AccountingTransaction = {
   amountCents: number
   category: string
   note: string
-  occurredAt: string
   occurredOn: string
+  createdAt: string
 }
 
 export type AccountingBudgetStatus = {
@@ -32,7 +32,7 @@ export type CreateAccountingTransactionInput = {
   amountCents: number
   category: string
   note: string
-  occurredAt: string
+  occurredOn: string
 }
 
 export type SetAccountingBudgetInput = {

@@ -10,8 +10,8 @@ type TimelineAccountingRow = {
   amount_cents: number
   category: string
   note: string
-  occurred_at: string
   occurred_on: string
+  created_at: string
 }
 
 const money = new Intl.NumberFormat("zh-CN", {
@@ -46,7 +46,7 @@ function mapAccountingEntry(row: TimelineAccountingRow): TimelineEntry {
     source: "accounting",
     kind: "accounting",
     dateKey: row.occurred_on,
-    startMinutes: getShanghaiMinutes(row.occurred_at),
+    startMinutes: getShanghaiMinutes(row.created_at),
     title: `${categoryLabel}${actionLabel}`,
     detail: note ? `${amount} · ${categoryLabel} · ${note}` : `${amount} · ${categoryLabel}`,
     href: "/accounting",
@@ -60,10 +60,10 @@ export async function getTimelineDay(
 ): Promise<TimelineDayData> {
   const { data, error } = await supabase
     .from("accounting_transactions")
-    .select("id,type,amount_cents,category,note,occurred_at,occurred_on")
+    .select("id,type,amount_cents,category,note,occurred_on,created_at")
     .eq("user_id", userId)
     .eq("occurred_on", dateKey)
-    .order("occurred_at", { ascending: true })
+    .order("created_at", { ascending: true })
     .limit(1000)
 
   if (error) {

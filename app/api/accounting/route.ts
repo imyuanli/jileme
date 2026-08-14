@@ -14,6 +14,21 @@ function isValidMonth(month: string) {
   return year >= 2000 && year <= 2100 && monthNumber >= 1 && monthNumber <= 12
 }
 
+function isValidDateKey(value: string) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false
+
+  const [year, month, day] = value.split("-").map(Number)
+  const date = new Date(Date.UTC(year, month - 1, day))
+
+  return (
+    year >= 2000 &&
+    year <= 2100 &&
+    date.getUTCFullYear() === year &&
+    date.getUTCMonth() === month - 1 &&
+    date.getUTCDate() === day
+  )
+}
+
 export async function GET(request: Request) {
   try {
     const user = await getCurrentUser()
@@ -39,7 +54,7 @@ export async function POST(request: Request) {
       payload.type === "expense" || payload.type === "income" ? payload.type : null
     const note = typeof payload.note === "string" ? payload.note.trim() : ""
     const category = typeof payload.category === "string" ? payload.category : ""
-    const occurredAt = typeof payload.occurredAt === "string" ? payload.occurredAt : ""
+    const occurredOn = typeof payload.occurredOn === "string" ? payload.occurredOn : ""
 
     if (!type || !ACCOUNTING_CATEGORY_CODES[type].has(category)) {
       return badRequest("请选择正确的收支分类")
@@ -54,8 +69,8 @@ export async function POST(request: Request) {
     }
 
     if (note.length > 200) return badRequest("备注最多 200 个字")
-    if (!occurredAt || Number.isNaN(Date.parse(occurredAt))) {
-      return badRequest("请选择正确的记账时间")
+    if (!isValidDateKey(occurredOn)) {
+      return badRequest("请选择正确的记账日期")
     }
 
     const supabase = createClient(await cookies())
@@ -64,7 +79,7 @@ export async function POST(request: Request) {
       category,
       amountCents: Number(payload.amountCents),
       note,
-      occurredAt: new Date(occurredAt).toISOString(),
+      occurredOn,
     })
 
     return created(transaction, "已记下这笔账")

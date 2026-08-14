@@ -4,8 +4,6 @@ import { useMemo, useState } from "react"
 import { addMonths, format, parseISO, subMonths } from "date-fns"
 import { zhCN } from "date-fns/locale"
 import {
-  ArrowDownLeft,
-  ArrowUpRight,
   ChevronLeft,
   ChevronRight,
   CircleDollarSign,
@@ -21,7 +19,6 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { useAccounting } from "@/hooks/use-accounting"
 import type { AccountingTransaction } from "@/lib/api/accounting"
 import { ACCOUNTING_CATEGORIES, getAccountingCategory } from "@/lib/constants/accounting"
-import { cn } from "@/lib/utils"
 
 const money = new Intl.NumberFormat("zh-CN", {
   style: "currency",
@@ -285,14 +282,7 @@ export function AccountingDashboard() {
                                 key={transaction.id}
                                 className="flex min-h-16 items-center gap-3 py-3"
                               >
-                                <span
-                                  className={cn(
-                                    "flex size-10 shrink-0 items-center justify-center rounded-md",
-                                    income
-                                      ? "bg-secondary text-secondary-foreground"
-                                      : "bg-primary/10 text-primary"
-                                  )}
-                                >
+                                <span className="flex size-10 shrink-0 items-center justify-center rounded-md bg-muted text-foreground">
                                   <Icon className="size-5" aria-hidden="true" />
                                 </span>
                                 <div className="min-w-0 flex-1">
@@ -300,21 +290,10 @@ export function AccountingDashboard() {
                                     {transaction.note || category?.label || "其它"}
                                   </p>
                                   <p className="mt-0.5 text-xs text-muted-foreground">
-                                    {format(parseISO(transaction.occurredAt), "HH:mm")} ·{" "}
                                     {category?.label}
                                   </p>
                                 </div>
-                                <div
-                                  className={cn(
-                                    "flex shrink-0 items-center gap-1 text-sm font-semibold tabular-nums",
-                                    income ? "text-foreground" : "text-primary"
-                                  )}
-                                >
-                                  {income ? (
-                                    <ArrowDownLeft className="size-3.5" />
-                                  ) : (
-                                    <ArrowUpRight className="size-3.5" />
-                                  )}
+                                <div className="shrink-0 text-sm font-semibold text-foreground tabular-nums">
                                   {income ? "+" : "-"}
                                   {money.format(transaction.amountCents / 100)}
                                 </div>
