@@ -35,7 +35,7 @@ export function AccountingEntryProvider({ children }: { children: ReactNode }) {
   async function handleSubmit(input: CreateAccountingTransactionInput) {
     await createAccountingTransaction(input)
     await Promise.all([
-      mutate((key) => typeof key === "string" && key.startsWith("/api/timeline?")),
+      mutate((key) => typeof key === "string" && key.startsWith("/api/home?")),
       mutate((key) => typeof key === "string" && key.startsWith("/api/accounting?")),
     ])
   }

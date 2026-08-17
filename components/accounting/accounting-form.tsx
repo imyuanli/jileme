@@ -110,7 +110,7 @@ export function AccountingForm({ onSubmit, onSuccess }: AccountingFormProps) {
   }
 
   return (
-    <form onSubmit={form.handleSubmit(handleSubmit)} className="flex min-h-0 flex-1 flex-col">
+    <form onSubmit={form.handleSubmit(handleSubmit)}>
       <FieldGroup>
         <Controller
           name="type"

@@ -2,6 +2,7 @@ import { cookies } from "next/headers"
 
 import type { AccountingType, CreateAccountingTransactionInput } from "@/lib/api/accounting"
 import { ACCOUNTING_CATEGORY_CODES } from "@/lib/constants/accounting"
+import { isDateKey } from "@/lib/date-key"
 import { badRequest, created, fail, ok, unauthorized } from "@/lib/response"
 import { createAccountingTransaction, getAccountingMonth } from "@/lib/server/accounting"
 import { getCurrentUser } from "@/lib/server/auth"
@@ -12,21 +13,6 @@ function isValidMonth(month: string) {
 
   const [year, monthNumber] = month.split("-").map(Number)
   return year >= 2000 && year <= 2100 && monthNumber >= 1 && monthNumber <= 12
-}
-
-function isValidDateKey(value: string) {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false
-
-  const [year, month, day] = value.split("-").map(Number)
-  const date = new Date(Date.UTC(year, month - 1, day))
-
-  return (
-    year >= 2000 &&
-    year <= 2100 &&
-    date.getUTCFullYear() === year &&
-    date.getUTCMonth() === month - 1 &&
-    date.getUTCDate() === day
-  )
 }
 
 export async function GET(request: Request) {
@@ -69,7 +55,7 @@ export async function POST(request: Request) {
     }
 
     if (note.length > 200) return badRequest("备注最多 200 个字")
-    if (!isValidDateKey(occurredOn)) {
+    if (!isDateKey(occurredOn)) {
       return badRequest("请选择正确的记账日期")
     }
 

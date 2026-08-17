@@ -46,12 +46,14 @@ export function AccountingEntryDrawer({
   if (isMobile) {
     return (
       <Drawer open={open} onOpenChange={onOpenChange} showSwipeHandle>
-        <DrawerContent className="mx-auto max-w-xl [--drawer-height:calc(100dvh-1rem)]">
-          <DrawerHeader className="border-b border-border p-4 text-left">
+        <DrawerContent>
+          <DrawerHeader>
             <DrawerTitle>{TITLE}</DrawerTitle>
             <DrawerDescription>{DESCRIPTION}</DrawerDescription>
           </DrawerHeader>
-          <AccountingForm key={formSessionId} onSubmit={onSubmit} onSuccess={handleSuccess} />
+          <div className="p-4">
+            <AccountingForm key={formSessionId} onSubmit={onSubmit} onSuccess={handleSuccess} />
+          </div>
         </DrawerContent>
       </Drawer>
     )
