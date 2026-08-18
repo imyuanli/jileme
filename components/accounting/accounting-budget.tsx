@@ -56,6 +56,7 @@ type AccountingBudgetProps = {
   ledgerId?: string
   onChanged: () => Promise<unknown> | unknown
   compact?: boolean
+  readOnly?: boolean
 }
 
 const money = new Intl.NumberFormat("zh-CN", {
@@ -79,6 +80,7 @@ export function AccountingBudget({
   ledgerId,
   onChanged,
   compact = false,
+  readOnly = false,
 }: AccountingBudgetProps) {
   const titleId = useId()
   const inputId = useId()
@@ -200,9 +202,11 @@ export function AccountingBudget({
             {money.format((exceededCents > 0 ? exceededCents : remainingCents) / 100)}
           </span>
         </h2>
-        <Button type="button" variant="ghost" size="sm" className="shrink-0" onClick={openEditor}>
-          设置额度
-        </Button>
+        {!readOnly ? (
+          <Button type="button" variant="ghost" size="sm" className="shrink-0" onClick={openEditor}>
+            设置额度
+          </Button>
+        ) : null}
       </div>
       <Progress className="mt-2" value={percentage} aria-label={`${copy.budgetLabel}使用进度`} />
       <div className="mt-1.5 flex items-center justify-between gap-3 text-xs text-muted-foreground tabular-nums">
@@ -210,7 +214,7 @@ export function AccountingBudget({
         <span className="shrink-0">额度 {money.format(budget.amountCents / 100)}</span>
       </div>
     </div>
-  ) : (
+  ) : readOnly ? null : (
     <div
       className={cn(
         "flex justify-center",
@@ -227,130 +231,138 @@ export function AccountingBudget({
     <>
       {summary}
 
-      <Drawer open={open} onOpenChange={(nextOpen) => !busy && setOpen(nextOpen)} showSwipeHandle>
-        <DrawerContent className="mx-auto max-w-xl">
-          <DrawerHeader className="relative border-b border-border p-4 text-left">
-            <DrawerTitle>设置额度</DrawerTitle>
-            <DrawerDescription className="sr-only">设置当前使用的预算周期和额度</DrawerDescription>
-            {budget ? (
-              <DropdownMenu>
-                <DropdownMenuTrigger
-                  render={
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon-sm"
-                      className="absolute top-3 right-4"
-                      aria-label="预算操作"
-                      title="预算操作"
-                      disabled={busy}
-                    />
-                  }
-                >
-                  <MoreHorizontal aria-hidden="true" />
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-40">
-                  <DropdownMenuItem variant="destructive" onClick={() => setConfirmOpen(true)}>
-                    关闭当前预算
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
-            ) : null}
-          </DrawerHeader>
-
-          <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
-            <div className="flex-1 overflow-y-auto px-4 py-6">
-              <Field>
-                <FieldLabel>预算周期</FieldLabel>
-                <ToggleGroup
-                  value={[draftPeriod]}
-                  onValueChange={handlePeriodChange}
-                  disabled={busy}
-                  spacing={0}
-                  variant="outline"
-                  className="flex w-full"
-                  aria-label="预算周期"
-                >
-                  {ACCOUNTING_PERIODS.map((period) => (
-                    <ToggleGroupItem key={period.value} value={period.value} className="flex-1">
-                      {periodCopy[period.value].periodLabel}
-                    </ToggleGroupItem>
-                  ))}
-                </ToggleGroup>
-              </Field>
-
-              <Field className="mt-5">
-                <FieldLabel htmlFor={inputId}>{draftCopy.fieldLabel}</FieldLabel>
-                <div className="relative">
-                  <span className="absolute inset-y-0 left-3 flex items-center font-semibold">
-                    ¥
-                  </span>
-                  <Input
-                    key={`${draftPeriod}-${budget?.period}-${budget?.amountCents}`}
-                    id={inputId}
-                    name="budget"
-                    type="number"
-                    inputMode="decimal"
-                    min="0.01"
-                    max="999999999.99"
-                    step="0.01"
-                    defaultValue={
-                      budget?.period === draftPeriod && budget.amountCents
-                        ? budget.amountCents / 100
-                        : ""
+      {!readOnly ? (
+        <Drawer open={open} onOpenChange={(nextOpen) => !busy && setOpen(nextOpen)} showSwipeHandle>
+          <DrawerContent className="mx-auto max-w-xl">
+            <DrawerHeader className="relative border-b border-border p-4 text-left">
+              <DrawerTitle>设置额度</DrawerTitle>
+              <DrawerDescription className="sr-only">
+                设置当前使用的预算周期和额度
+              </DrawerDescription>
+              {budget ? (
+                <DropdownMenu>
+                  <DropdownMenuTrigger
+                    render={
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon-sm"
+                        className="absolute top-3 right-4"
+                        aria-label="预算操作"
+                        title="预算操作"
+                        disabled={busy}
+                      />
                     }
-                    placeholder="例如 3000"
-                    autoFocus
-                    required
-                    disabled={busy}
-                    className="h-12 pl-8 text-lg tabular-nums shadow-none"
-                  />
-                </div>
-              </Field>
-              {saveMessage ? <FieldError className="mt-3">{saveMessage}</FieldError> : null}
-              {removeMessage ? <FieldError className="mt-3">{removeMessage}</FieldError> : null}
-            </div>
+                  >
+                    <MoreHorizontal aria-hidden="true" />
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end" className="w-40">
+                    <DropdownMenuItem variant="destructive" onClick={() => setConfirmOpen(true)}>
+                      关闭当前预算
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              ) : null}
+            </DrawerHeader>
 
-            <DrawerFooter className="grid grid-cols-[auto_1fr] gap-2 border-t border-border bg-background p-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
-              <DrawerClose
-                render={<Button type="button" variant="outline" size="lg" disabled={busy} />}
+            <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
+              <div className="flex-1 overflow-y-auto px-4 py-6">
+                <Field>
+                  <FieldLabel>预算周期</FieldLabel>
+                  <ToggleGroup
+                    value={[draftPeriod]}
+                    onValueChange={handlePeriodChange}
+                    disabled={busy}
+                    spacing={0}
+                    variant="outline"
+                    className="flex w-full"
+                    aria-label="预算周期"
+                  >
+                    {ACCOUNTING_PERIODS.map((period) => (
+                      <ToggleGroupItem key={period.value} value={period.value} className="flex-1">
+                        {periodCopy[period.value].periodLabel}
+                      </ToggleGroupItem>
+                    ))}
+                  </ToggleGroup>
+                </Field>
+
+                <Field className="mt-5">
+                  <FieldLabel htmlFor={inputId}>{draftCopy.fieldLabel}</FieldLabel>
+                  <div className="relative">
+                    <span className="absolute inset-y-0 left-3 flex items-center font-semibold">
+                      ¥
+                    </span>
+                    <Input
+                      key={`${draftPeriod}-${budget?.period}-${budget?.amountCents}`}
+                      id={inputId}
+                      name="budget"
+                      type="number"
+                      inputMode="decimal"
+                      min="0.01"
+                      max="999999999.99"
+                      step="0.01"
+                      defaultValue={
+                        budget?.period === draftPeriod && budget.amountCents
+                          ? budget.amountCents / 100
+                          : ""
+                      }
+                      placeholder="例如 3000"
+                      autoFocus
+                      required
+                      disabled={busy}
+                      className="h-12 pl-8 text-lg tabular-nums shadow-none"
+                    />
+                  </div>
+                </Field>
+                {saveMessage ? <FieldError className="mt-3">{saveMessage}</FieldError> : null}
+                {removeMessage ? <FieldError className="mt-3">{removeMessage}</FieldError> : null}
+              </div>
+
+              <DrawerFooter className="grid grid-cols-[auto_1fr] gap-2 border-t border-border bg-background p-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
+                <DrawerClose
+                  render={<Button type="button" variant="outline" size="lg" disabled={busy} />}
+                >
+                  取消
+                </DrawerClose>
+                <Button type="submit" size="lg" disabled={busy}>
+                  {isUpdating ? <Loader2 className="animate-spin" /> : null}
+                  {isUpdating ? "保存中" : "保存额度"}
+                </Button>
+              </DrawerFooter>
+            </form>
+          </DrawerContent>
+        </Drawer>
+      ) : null}
+
+      {!readOnly ? (
+        <Dialog
+          open={confirmOpen}
+          onOpenChange={(nextOpen) => !isDeleting && setConfirmOpen(nextOpen)}
+        >
+          <DialogContent showCloseButton={false}>
+            <DialogHeader>
+              <DialogTitle>关闭预算？</DialogTitle>
+              <DialogDescription>关闭后将不再显示预算进度，你可以随时重新设置。</DialogDescription>
+            </DialogHeader>
+            <DialogFooter>
+              <DialogClose
+                render={<Button type="button" variant="outline" disabled={isDeleting} />}
               >
                 取消
-              </DrawerClose>
-              <Button type="submit" size="lg" disabled={busy}>
-                {isUpdating ? <Loader2 className="animate-spin" /> : null}
-                {isUpdating ? "保存中" : "保存额度"}
+              </DialogClose>
+              <Button
+                type="button"
+                variant="destructive"
+                onClick={handleRemove}
+                disabled={isDeleting}
+              >
+                {isDeleting ? <Loader2 className="animate-spin" /> : null}
+                {isDeleting ? "关闭中" : "确认关闭"}
               </Button>
-            </DrawerFooter>
-          </form>
-        </DrawerContent>
-      </Drawer>
-
-      <Dialog
-        open={confirmOpen}
-        onOpenChange={(nextOpen) => !isDeleting && setConfirmOpen(nextOpen)}
-      >
-        <DialogContent showCloseButton={false}>
-          <DialogHeader>
-            <DialogTitle>关闭预算？</DialogTitle>
-            <DialogDescription>关闭后将不再显示预算进度，你可以随时重新设置。</DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <DialogClose render={<Button type="button" variant="outline" disabled={isDeleting} />}>
-              取消
-            </DialogClose>
-            <Button
-              type="button"
-              variant="destructive"
-              onClick={handleRemove}
-              disabled={isDeleting}
-            >
-              {isDeleting ? <Loader2 className="animate-spin" /> : null}
-              {isDeleting ? "关闭中" : "确认关闭"}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      ) : null}
     </>
   )
 }

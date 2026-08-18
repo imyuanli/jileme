@@ -6,6 +6,7 @@ import type { AccountingBudgetStatus, AccountingTransaction } from "@/types/acco
 import type {
   AccountingLedgerDetail,
   AccountingLedgerMember,
+  AccountingLedgerMemberPreview,
   AccountingLedgerMemberRole,
   AccountingLedgerOption,
   AccountingLedgerRole,
@@ -22,7 +23,12 @@ type LedgerRow = {
   name: string
   owner_user_id: string
   owner_label: string
-  accounting_ledger_members?: { user_id: string; role: AccountingLedgerMemberRole }[]
+  accounting_ledger_members?: {
+    user_id: string
+    role: AccountingLedgerMemberRole
+    display_name: string
+    joined_at: string
+  }[]
 }
 
 type LedgerMemberRow = {
@@ -74,7 +80,8 @@ type InviteLinkRow = {
   token: string
 }
 
-const LEDGER_SELECT = "id,name,owner_user_id,owner_label,accounting_ledger_members(user_id,role)"
+const LEDGER_SELECT =
+  "id,name,owner_user_id,owner_label,accounting_ledger_members(user_id,role,display_name,joined_at)"
 const LEDGER_TRANSACTION_SELECT =
   "ledger_id,accounting_transactions!inner(id,user_id,type,amount_cents,category,note,occurred_on,created_at,accounting_transaction_ledgers(ledger_id,accounting_ledgers(id,name)))"
 
@@ -95,6 +102,20 @@ function getRole(ledger: LedgerRow, userId: string): AccountingLedgerRole {
   const member = ledger.accounting_ledger_members?.find((item) => item.user_id === userId)
   if (!member) throw new AccountingLedgerError("LEDGER_NOT_FOUND", "账本不存在或你已无法访问")
   return member.role
+}
+
+function getLedgerMemberPreviews(ledger: LedgerRow): AccountingLedgerMemberPreview[] {
+  const members = [...(ledger.accounting_ledger_members ?? [])].sort((first, second) =>
+    first.joined_at.localeCompare(second.joined_at)
+  )
+
+  return [
+    { userId: ledger.owner_user_id, displayName: ledger.owner_label },
+    ...members.map((member) => ({
+      userId: member.user_id,
+      displayName: member.display_name,
+    })),
+  ]
 }
 
 async function getLedgerRow(supabase: SupabaseClient, ledgerId: string) {
@@ -323,6 +344,7 @@ export async function getAccountingLedgerDetail(
     incomeCents,
     expenseCents,
     memberCount: 1 + (ledger.accounting_ledger_members?.length ?? 0),
+    members: getLedgerMemberPreviews(ledger),
     isQuickDefault: quickDefaults.has(ledger.id),
     transactions,
     budget,

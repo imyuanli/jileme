@@ -32,6 +32,11 @@ export type AccountingLedgerTransaction = AccountingTransaction & {
   canRemoveFromLedger: boolean
 }
 
+export type AccountingLedgerMemberPreview = {
+  userId: string
+  displayName: string
+}
+
 export type AccountingLedgerDetail = {
   id: string
   name: string
@@ -40,6 +45,7 @@ export type AccountingLedgerDetail = {
   incomeCents: number
   expenseCents: number
   memberCount: number
+  members: AccountingLedgerMemberPreview[]
   isQuickDefault: boolean
   transactions: AccountingLedgerTransaction[]
   budget: AccountingBudgetStatus | null

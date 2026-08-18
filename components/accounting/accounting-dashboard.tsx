@@ -4,16 +4,10 @@ import { useMemo, useState } from "react"
 import { addMonths, format, parseISO, subMonths } from "date-fns"
 import { zhCN } from "date-fns/locale"
 import useSWR from "swr"
-import {
-  ChevronLeft,
-  ChevronRight,
-  CircleDollarSign,
-  Plus,
-  ReceiptText,
-  WalletCards,
-} from "lucide-react"
+import { CircleDollarSign, Plus, ReceiptText } from "lucide-react"
 import { AccountingBudget } from "@/components/accounting/accounting-budget"
 import { useAccountingEntry } from "@/components/accounting/accounting-entry-provider"
+import { AccountingMonthlySummary } from "@/components/accounting/accounting-monthly-summary"
 import { AccountingTransactionActions } from "@/components/accounting/accounting-transaction-actions"
 import { Button } from "@/components/ui/button"
 import { Empty, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty"
@@ -37,8 +31,6 @@ export function AccountingDashboard() {
     `/api/accounting/overview?month=${month}`,
     fetcher.get
   )
-  const balanceCents = (data?.incomeCents ?? 0) - (data?.expenseCents ?? 0)
-
   const transactionGroups = useMemo(() => {
     const groups = new Map<string, AccountingTransaction[]>()
 
@@ -86,129 +78,19 @@ export function AccountingDashboard() {
                 </Button>
               </section>
 
-              <section className="rounded-lg border border-border bg-card p-4 shadow-xs lg:hidden">
-                <div className="flex h-8 items-center justify-between gap-3">
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon-sm"
-                    onClick={() => setMonthDate((date) => subMonths(date, 1))}
-                    aria-label="上个月"
-                    title="上个月"
-                  >
-                    <ChevronLeft />
-                  </Button>
-                  <h2 className="text-sm font-semibold">
-                    {format(monthDate, "yyyy年M月账目", { locale: zhCN })}
-                  </h2>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon-sm"
-                    onClick={() => setMonthDate((date) => addMonths(date, 1))}
-                    aria-label="下个月"
-                    title="下个月"
-                  >
-                    <ChevronRight />
-                  </Button>
-                </div>
-
-                <div className="mt-4 flex items-end justify-between gap-4">
-                  <div>
-                    <p className="text-xs text-muted-foreground">本月结余</p>
-                    <p className="mt-1 text-2xl font-semibold tabular-nums">
-                      {money.format(balanceCents / 100)}
-                    </p>
-                  </div>
-                  <div className="grid grid-cols-2 gap-x-5 text-right text-xs tabular-nums">
-                    <div>
-                      <p className="text-muted-foreground">支出</p>
-                      <p className="mt-1 font-medium">
-                        {money.format((data?.expenseCents ?? 0) / 100)}
-                      </p>
-                    </div>
-                    <div>
-                      <p className="text-muted-foreground">收入</p>
-                      <p className="mt-1 font-medium">
-                        {money.format((data?.incomeCents ?? 0) / 100)}
-                      </p>
-                    </div>
-                  </div>
-                </div>
-
-                {month === currentMonth && data ? (
-                  <AccountingBudget compact budget={data.budget} onChanged={mutate} />
-                ) : null}
-              </section>
-
-              <section
-                aria-labelledby="monthly-summary-title"
-                className="hidden rounded-lg border border-border bg-card p-4 shadow-xs lg:block"
-              >
-                <div className="mb-4 flex items-center gap-3">
-                  <span className="flex size-10 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary">
-                    <WalletCards aria-hidden="true" />
-                  </span>
-                  <div>
-                    <p className="text-xs text-muted-foreground">当前月份</p>
-                    <p className="text-sm font-medium">明细</p>
-                  </div>
-                </div>
-                <div className="mb-2 flex h-10 items-center justify-between gap-3">
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon-sm"
-                    onClick={() => setMonthDate((date) => subMonths(date, 1))}
-                    aria-label="上个月"
-                    title="上个月"
-                  >
-                    <ChevronLeft />
-                  </Button>
-                  <h2 id="monthly-summary-title" className="text-base font-semibold">
-                    {format(monthDate, "yyyy年M月", { locale: zhCN })}
-                  </h2>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon-sm"
-                    onClick={() => setMonthDate((date) => addMonths(date, 1))}
-                    aria-label="下个月"
-                    title="下个月"
-                  >
-                    <ChevronRight />
-                  </Button>
-                </div>
-
-                <div className="grid grid-cols-3 rounded-lg bg-muted/60 px-2 py-3">
-                  <div className="min-w-0 px-2">
-                    <p className="text-[11px] text-muted-foreground">支出</p>
-                    <p className="mt-0.5 truncate text-sm font-semibold tabular-nums sm:text-base">
-                      {money.format((data?.expenseCents ?? 0) / 100)}
-                    </p>
-                  </div>
-                  <div className="min-w-0 border-x border-border px-3">
-                    <p className="text-[11px] text-muted-foreground">收入</p>
-                    <p className="mt-0.5 truncate text-sm font-semibold tabular-nums sm:text-base">
-                      {money.format((data?.incomeCents ?? 0) / 100)}
-                    </p>
-                  </div>
-                  <div className="min-w-0 px-3">
-                    <p className="text-[11px] text-muted-foreground">结余</p>
-                    <p className="mt-0.5 truncate text-sm font-semibold tabular-nums sm:text-base">
-                      {money.format(balanceCents / 100)}
-                    </p>
-                  </div>
-                </div>
-
-                {month === currentMonth ? (
-                  isLoading || !data ? (
-                    <Skeleton className="mt-3 h-24 w-full" />
-                  ) : (
+              <AccountingMonthlySummary
+                monthDate={monthDate}
+                incomeCents={data?.incomeCents ?? 0}
+                expenseCents={data?.expenseCents ?? 0}
+                onPreviousMonth={() => setMonthDate((date) => subMonths(date, 1))}
+                onNextMonth={() => setMonthDate((date) => addMonths(date, 1))}
+                budgetLoading={month === currentMonth && (isLoading || !data)}
+                budgetContent={
+                  month === currentMonth && data ? (
                     <AccountingBudget compact budget={data.budget} onChanged={mutate} />
-                  )
-                ) : null}
-              </section>
+                  ) : undefined
+                }
+              />
             </section>
 
             <section
