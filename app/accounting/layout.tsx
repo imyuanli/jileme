@@ -17,7 +17,7 @@ export default async function AccountingLayout({ children }: { children: ReactNo
       <SidebarProvider className="h-svh overflow-hidden">
         <AccountingSidebar />
         <SidebarInset className="h-svh min-h-0 min-w-0 overflow-hidden">
-          <header className="relative flex h-12 shrink-0 items-center border-b border-border bg-background px-3 lg:hidden">
+          <header className="relative flex shrink-0 items-center border-b border-border bg-background p-4 lg:hidden">
             <div className="flex min-w-0 flex-1 items-center justify-start">
               <Button
                 variant="ghost"

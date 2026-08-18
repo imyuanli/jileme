@@ -1,5 +1,6 @@
 import { cookies } from "next/headers"
 import { redirect } from "next/navigation"
+import type { SupabaseClient } from "@supabase/supabase-js"
 
 import { createClient } from "@/lib/supabase/server"
 import type { CurrentUser } from "@/types/user"
@@ -8,9 +9,8 @@ function getEmail(claims: Record<string, unknown>) {
   return typeof claims.email === "string" ? claims.email : "已登录用户"
 }
 
-export async function getCurrentUser(): Promise<CurrentUser | null> {
-  const cookieStore = await cookies()
-  const supabase = createClient(cookieStore)
+export async function getCurrentUser(client?: SupabaseClient): Promise<CurrentUser | null> {
+  const supabase = client ?? createClient(await cookies())
   const { data, error } = await supabase.auth.getClaims()
   const claims = data?.claims
   const userId = claims?.sub

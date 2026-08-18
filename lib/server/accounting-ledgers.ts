@@ -1,4 +1,4 @@
-import { createHash, randomBytes } from "node:crypto"
+import { createHash, randomBytes, randomUUID } from "node:crypto"
 
 import type { SupabaseClient } from "@supabase/supabase-js"
 
@@ -339,11 +339,10 @@ export async function createAccountingLedger(
   ownerLabel: string,
   name: string
 ) {
-  const { data, error } = await supabase
+  const ledgerId = randomUUID()
+  const { error } = await supabase
     .from("accounting_ledgers")
-    .insert({ owner_user_id: userId, owner_label: ownerLabel, name })
-    .select("id")
-    .single()
+    .insert({ id: ledgerId, owner_user_id: userId, owner_label: ownerLabel, name })
 
   if (error) {
     const diagnostic = JSON.stringify({
@@ -356,7 +355,7 @@ export async function createAccountingLedger(
     throw new Error("创建账本失败，请稍后再试")
   }
   return {
-    ledgerId: (data as { id: string }).id,
+    ledgerId,
     name,
   }
 }
