@@ -3,7 +3,7 @@ import type { ComponentType } from "react"
 
 import { AccountingHomeBlock } from "@/components/accounting/accounting-home-block"
 import { Item, ItemContent, ItemDescription, ItemMedia, ItemTitle } from "@/components/ui/item"
-import type { HomeBlock, HomeModuleErrorBlock } from "@/lib/api/home"
+import type { HomeBlock, HomeModuleErrorBlock } from "@/types/home"
 
 type HomeBlockRendererMap = {
   [Kind in HomeBlock["kind"]]: ComponentType<{

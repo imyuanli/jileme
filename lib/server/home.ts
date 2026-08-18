@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js"
 
-import type { HomeBlock, HomeDayData, HomeModuleId, HomeSlot } from "@/lib/api/home"
+import type { HomeBlock, HomeDayData, HomeModuleId, HomeSlot } from "@/types/home"
 import { getAccountingHomeBlocks } from "@/lib/server/accounting-home"
 
 type HomeProviderContext = {

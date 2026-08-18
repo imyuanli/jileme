@@ -3,29 +3,35 @@
 import { type FormEvent, useState } from "react"
 import { useRouter } from "next/navigation"
 import { ArrowRight } from "lucide-react"
+import useSWRMutation from "swr/mutation"
 
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { RequestError, fetcher } from "@/lib/request"
+import type { LoginRequest, LoginResponse } from "@/types/user"
 
-function getErrorMessage(error: unknown) {
-  if (error instanceof RequestError) {
-    return error.message
-  }
-
-  if (error instanceof Error) {
-    return error.message
-  }
-
-  return "登录失败，请稍后再试"
+type LoginFormProps = {
+  nextPath?: string
 }
 
-export function LoginForm() {
+export function LoginForm({ nextPath = "/console" }: LoginFormProps) {
   const router = useRouter()
-  const [pending, setPending] = useState(false)
   const [message, setMessage] = useState("")
+  const { trigger: login, isMutating: isLoggingIn } = useSWRMutation<
+    LoginResponse,
+    RequestError,
+    string,
+    LoginRequest
+  >("/api/auth/login", fetcher.post, {
+    throwOnError: false,
+    onSuccess: () => {
+      router.replace(nextPath)
+      router.refresh()
+    },
+    onError: (loginError) => setMessage(loginError.message),
+  })
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -34,21 +40,8 @@ export function LoginForm() {
     const email = String(formData.get("email") ?? "").trim()
     const password = String(formData.get("password") ?? "")
 
-    setPending(true)
     setMessage("")
-
-    try {
-      await fetcher.post("/api/auth/login", {
-        email,
-        password,
-      })
-      router.replace("/console")
-      router.refresh()
-    } catch (error) {
-      setMessage(getErrorMessage(error))
-    } finally {
-      setPending(false)
-    }
+    await login({ email, password })
   }
 
   return (
@@ -94,10 +87,10 @@ export function LoginForm() {
 
           <Button
             type="submit"
-            disabled={pending}
+            disabled={isLoggingIn}
             className="h-11 w-full rounded-full bg-stone-950 text-[#fffaf0] hover:bg-stone-800"
           >
-            {pending ? "登录中..." : "进入控制台"}
+            {isLoggingIn ? "登录中..." : "进入控制台"}
             <ArrowRight />
           </Button>
         </form>

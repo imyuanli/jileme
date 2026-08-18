@@ -2,7 +2,7 @@
 
 import Link from "next/link"
 import { usePathname } from "next/navigation"
-import { BookOpenText, ChevronLeft, ReceiptText } from "lucide-react"
+import { BookOpenText, ChevronLeft, Plus, ReceiptText } from "lucide-react"
 
 import { useAccountingEntry } from "@/components/accounting/accounting-entry-provider"
 import {
@@ -20,7 +20,7 @@ import {
 import { ACCOUNTING_NAVIGATION } from "@/lib/constants/accounting-navigation"
 
 function isActivePath(pathname: string, href: string) {
-  return pathname === href
+  return href === "/accounting" ? pathname === href : pathname.startsWith(href)
 }
 
 export function AccountingSidebar() {
@@ -36,7 +36,7 @@ export function AccountingSidebar() {
           </span>
           <span className="min-w-0">
             <span className="block truncate text-sm font-semibold">记账</span>
-            <span className="block truncate text-xs text-muted-foreground">收入、支出和预算</span>
+            <span className="block truncate text-xs text-muted-foreground">明细、账本和共同记录</span>
           </span>
         </Link>
       </SidebarHeader>
@@ -64,22 +64,26 @@ export function AccountingSidebar() {
         <SidebarSeparator />
 
         <SidebarGroup>
+          <SidebarGroupContent>
+            <SidebarMenu>
+              <SidebarMenuItem>
+                <SidebarMenuButton type="button" onClick={() => openAccountingEntry()}>
+                  <Plus aria-hidden="true" />
+                  <span>快速记账</span>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+            </SidebarMenu>
+          </SidebarGroupContent>
+        </SidebarGroup>
+
+        <SidebarSeparator />
+
+        <SidebarGroup>
           <SidebarGroupLabel>记账</SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu>
               {ACCOUNTING_NAVIGATION.map((item) => {
                 const Icon = item.icon
-
-                if (item.action === "openAccountingEntry") {
-                  return (
-                    <SidebarMenuItem key={item.label}>
-                      <SidebarMenuButton type="button" onClick={openAccountingEntry}>
-                        <Icon aria-hidden="true" />
-                        <span>{item.label}</span>
-                      </SidebarMenuButton>
-                    </SidebarMenuItem>
-                  )
-                }
 
                 return (
                   <SidebarMenuItem key={item.label}>

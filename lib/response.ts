@@ -1,17 +1,11 @@
 import { NextResponse } from "next/server"
 
-export type ApiCode = number | string
-
-export type ApiResult<T> = {
-  code: ApiCode
-  message: string
-  data: T | null
-}
+import type { ApiCode, ApiResponse } from "@/types/api"
 
 const DEFAULT_ERROR_MESSAGE = "服务器错误"
 
 function json<T>(status: number, code: ApiCode, message: string, data: T | null = null) {
-  return NextResponse.json<ApiResult<T>>(
+  return NextResponse.json<ApiResponse<T>>(
     {
       code,
       message,

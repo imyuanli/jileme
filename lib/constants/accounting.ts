@@ -35,7 +35,7 @@ import {
   type LucideIcon,
 } from "lucide-react"
 
-import type { AccountingPeriod, AccountingType } from "@/lib/api/accounting"
+import type { AccountingPeriod, AccountingType } from "@/types/accounting"
 
 export type AccountingCategory = {
   code: string

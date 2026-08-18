@@ -2,12 +2,13 @@
 
 import useSWR from "swr"
 
-import { getCurrentUser } from "@/lib/api/user"
+import { fetcher } from "@/lib/request"
+import type { CurrentUser } from "@/types/user"
 
 const currentUserKey = "/api/me"
 
 export function useUser() {
-  const query = useSWR(currentUserKey, getCurrentUser)
+  const query = useSWR<CurrentUser>(currentUserKey, fetcher.get)
 
   return {
     user: query.data,

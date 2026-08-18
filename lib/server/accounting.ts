@@ -2,12 +2,12 @@ import type { SupabaseClient } from "@supabase/supabase-js"
 
 import type {
   AccountingBudgetStatus,
-  AccountingMonthData,
+  AccountingOverview,
   AccountingPeriod,
   AccountingTransaction,
-  CreateAccountingTransactionInput,
-  SetAccountingBudgetInput,
-} from "@/lib/api/accounting"
+  CreateAccountingTransactionRequest,
+  UpdateAccountingBudgetRequest,
+} from "@/types/accounting"
 import { getAccountingPeriodStarts } from "@/lib/server/accounting-period"
 
 type TransactionRow = {
@@ -18,6 +18,12 @@ type TransactionRow = {
   note: string
   occurred_on: string
   created_at: string
+  accounting_transaction_ledgers?: TransactionLedgerRow[]
+}
+
+type TransactionLedgerRow = {
+  ledger_id: string
+  accounting_ledgers: { id: string; name: string } | { id: string; name: string }[] | null
 }
 
 type BudgetRow = {
@@ -31,7 +37,15 @@ function getNextMonth(month: string) {
   return `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, "0")}-01`
 }
 
-function mapTransaction(row: TransactionRow): AccountingTransaction {
+export function mapAccountingTransaction(row: TransactionRow): AccountingTransaction {
+  const ledgerAssignments = (row.accounting_transaction_ledgers ?? []).flatMap((relation) => {
+    const ledger = Array.isArray(relation.accounting_ledgers)
+      ? relation.accounting_ledgers[0]
+      : relation.accounting_ledgers
+
+    return ledger ? [{ id: ledger.id, name: ledger.name }] : []
+  })
+
   return {
     id: row.id,
     type: row.type,
@@ -40,14 +54,18 @@ function mapTransaction(row: TransactionRow): AccountingTransaction {
     note: row.note,
     occurredOn: row.occurred_on,
     createdAt: row.created_at,
+    ledgerAssignments,
   }
 }
+
+const TRANSACTION_SELECT =
+  "id,type,amount_cents,category,note,occurred_on,created_at,accounting_transaction_ledgers(ledger_id,accounting_ledgers(id,name))"
 
 export async function getAccountingMonth(
   supabase: SupabaseClient,
   userId: string,
   month: string
-): Promise<AccountingMonthData> {
+): Promise<AccountingOverview> {
   const monthStart = `${month}-01`
   const nextMonthStart = getNextMonth(month)
   const periodStarts = getAccountingPeriodStarts()
@@ -60,7 +78,7 @@ export async function getAccountingMonth(
   const [transactionsResult, spendingResult, budgetResult] = await Promise.all([
     supabase
       .from("accounting_transactions")
-      .select("id,type,amount_cents,category,note,occurred_on,created_at")
+      .select(TRANSACTION_SELECT)
       .eq("user_id", userId)
       .gte("occurred_on", monthStart)
       .lt("occurred_on", nextMonthStart)
@@ -84,7 +102,7 @@ export async function getAccountingMonth(
     throw new Error("读取账单失败，请稍后再试")
   }
 
-  const transactions = (transactionsResult.data as TransactionRow[]).map(mapTransaction)
+  const transactions = (transactionsResult.data as TransactionRow[]).map(mapAccountingTransaction)
   const spending = spendingResult.data as { amount_cents: number; occurred_on: string }[]
   const budgetRow = budgetResult.data as BudgetRow | null
   const budget: AccountingBudgetStatus | null = budgetRow
@@ -113,32 +131,64 @@ export async function getAccountingMonth(
 export async function createAccountingTransaction(
   supabase: SupabaseClient,
   userId: string,
-  input: CreateAccountingTransactionInput
+  input: CreateAccountingTransactionRequest
 ) {
+  const explicitLedgerIds =
+    input.ledgerSelection.mode === "explicit" ? input.ledgerSelection.ledgerIds : []
   const { data, error } = await supabase
-    .from("accounting_transactions")
-    .insert({
-      user_id: userId,
-      type: input.type,
-      amount_cents: input.amountCents,
-      category: input.category,
-      note: input.note,
-      occurred_on: input.occurredOn,
+    .rpc("create_accounting_transaction_with_ledgers", {
+      p_type: input.type,
+      p_amount_cents: input.amountCents,
+      p_category: input.category,
+      p_note: input.note,
+      p_occurred_on: input.occurredOn,
+      p_use_quick_defaults: input.ledgerSelection.mode === "quick-defaults",
+      p_ledger_ids: explicitLedgerIds,
     })
-    .select("id,type,amount_cents,category,note,occurred_on,created_at")
     .single()
 
   if (error) {
     throw new Error("保存账单失败，请稍后再试")
   }
 
-  return mapTransaction(data as TransactionRow)
+  const transactionId = (data as TransactionRow).id
+  const { data: transaction, error: transactionError } = await supabase
+    .from("accounting_transactions")
+    .select(TRANSACTION_SELECT)
+    .eq("id", transactionId)
+    .eq("user_id", userId)
+    .single()
+
+  if (transactionError) {
+    throw new Error("账单已保存，但读取结果失败，请刷新后查看")
+  }
+
+  return mapAccountingTransaction(transaction as TransactionRow)
+}
+
+export async function getOwnedAccountingTransaction(
+  supabase: SupabaseClient,
+  userId: string,
+  transactionId: string
+) {
+  const { data, error } = await supabase
+    .from("accounting_transactions")
+    .select(TRANSACTION_SELECT)
+    .eq("id", transactionId)
+    .eq("user_id", userId)
+    .maybeSingle()
+
+  if (error || !data) {
+    throw new Error("账单不存在或你无权调整")
+  }
+
+  return mapAccountingTransaction(data as TransactionRow)
 }
 
 export async function setAccountingBudget(
   supabase: SupabaseClient,
   userId: string,
-  input: SetAccountingBudgetInput
+  input: UpdateAccountingBudgetRequest
 ) {
   const { error } = await supabase.from("accounting_budget_settings").upsert(
     {

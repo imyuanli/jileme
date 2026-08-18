@@ -1,4 +1,4 @@
-import type { AccountingPeriod } from "@/lib/api/accounting"
+import type { AccountingPeriod } from "@/types/accounting"
 
 export type AccountingPeriodStarts = Record<AccountingPeriod, string>
 

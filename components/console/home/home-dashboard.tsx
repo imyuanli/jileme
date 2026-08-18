@@ -2,13 +2,14 @@
 
 import { useState } from "react"
 import { BookOpenTextIcon, CircleAlertIcon } from "lucide-react"
+import useSWR from "swr"
 
 import { CalendarControls } from "@/components/console/home/calendar-controls"
 import { HomeBlockRenderer } from "@/components/console/home/home-block-renderer"
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty"
 import { Skeleton } from "@/components/ui/skeleton"
-import { useHomeDay } from "@/hooks/use-home-day"
-import type { HomeBlock, HomeSlot } from "@/lib/api/home"
+import { fetcher } from "@/lib/request"
+import type { HomeBlock, HomeDayData, HomeSlot } from "@/types/home"
 
 function getBlocksBySlot(blocks: HomeBlock[], slot: HomeSlot) {
   return blocks.filter((block) => block.slot === slot)
@@ -36,7 +37,10 @@ function HomeSection({ title, blocks }: { title: string; blocks: HomeBlock[] }) 
 
 export function HomeDashboard({ todayKey }: { todayKey: string }) {
   const [selectedDateKey, setSelectedDateKey] = useState(todayKey)
-  const { data, error, isLoading } = useHomeDay(selectedDateKey)
+  const { data, error, isLoading } = useSWR<HomeDayData>(
+    `/api/home/day?date=${selectedDateKey}`,
+    fetcher.get
+  )
   const isToday = selectedDateKey === todayKey
   const blocks = data?.blocks ?? []
   const focusBlocks = getBlocksBySlot(blocks, "focus")

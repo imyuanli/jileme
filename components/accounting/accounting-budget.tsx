@@ -2,6 +2,8 @@
 
 import { type FormEvent, useId, useState } from "react"
 import { Loader2, MoreHorizontal } from "lucide-react"
+import { mutate as mutateCache } from "swr"
+import useSWRMutation from "swr/mutation"
 
 import { Button } from "@/components/ui/button"
 import {
@@ -32,19 +34,27 @@ import { Field, FieldError, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { Progress } from "@/components/ui/progress"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
+import { ACCOUNTING_PERIODS } from "@/lib/constants/accounting"
+import { fetcher, RequestError } from "@/lib/request"
+import { cn } from "@/lib/utils"
 import type {
   AccountingBudgetStatus,
   AccountingPeriod,
-  SetAccountingBudgetInput,
-} from "@/lib/api/accounting"
-import { ACCOUNTING_PERIODS } from "@/lib/constants/accounting"
-import { RequestError } from "@/lib/request"
-import { cn } from "@/lib/utils"
+  DeleteAccountingBudgetResponse,
+  UpdateAccountingBudgetRequest,
+  UpdateAccountingBudgetResponse,
+} from "@/types/accounting"
+import type {
+  DeleteLedgerBudgetRequest,
+  DeleteLedgerBudgetResponse,
+  UpdateLedgerBudgetRequest,
+  UpdateLedgerBudgetResponse,
+} from "@/types/accounting-ledgers"
 
 type AccountingBudgetProps = {
   budget: AccountingBudgetStatus | null
-  onSave: (input: SetAccountingBudgetInput) => Promise<void>
-  onRemove: () => Promise<void>
+  ledgerId?: string
+  onChanged: () => Promise<unknown> | unknown
   compact?: boolean
 }
 
@@ -66,8 +76,8 @@ const periodCopy: Record<
 
 export function AccountingBudget({
   budget,
-  onSave,
-  onRemove,
+  ledgerId,
+  onChanged,
   compact = false,
 }: AccountingBudgetProps) {
   const titleId = useId()
@@ -75,11 +85,61 @@ export function AccountingBudget({
   const [open, setOpen] = useState(false)
   const [confirmOpen, setConfirmOpen] = useState(false)
   const [draftPeriod, setDraftPeriod] = useState<AccountingPeriod>(budget?.period ?? "month")
-  const [saving, setSaving] = useState(false)
-  const [removing, setRemoving] = useState(false)
   const [saveMessage, setSaveMessage] = useState("")
   const [removeMessage, setRemoveMessage] = useState("")
-  const busy = saving || removing
+
+  function revalidateBudgetQueries() {
+    void Promise.all([
+      onChanged(),
+      ledgerId
+        ? mutateCache(
+            (key) => typeof key === "string" && key.startsWith("/api/accounting/ledgers/detail?")
+          )
+        : Promise.resolve(),
+    ])
+  }
+
+  const { trigger: updateBudget, isMutating: isUpdating } = useSWRMutation<
+    UpdateAccountingBudgetResponse | UpdateLedgerBudgetResponse,
+    RequestError,
+    string,
+    UpdateAccountingBudgetRequest | UpdateLedgerBudgetRequest
+  >(
+    ledgerId ? "/api/accounting/ledgers/budget/update" : "/api/accounting/budget/update",
+    fetcher.post,
+    {
+      throwOnError: false,
+      onSuccess: () => {
+        setOpen(false)
+        revalidateBudgetQueries()
+      },
+      onError: (error) => {
+        setSaveMessage(error.message)
+      },
+    }
+  )
+  const { trigger: deleteBudget, isMutating: isDeleting } = useSWRMutation<
+    DeleteAccountingBudgetResponse | DeleteLedgerBudgetResponse,
+    RequestError,
+    string,
+    DeleteLedgerBudgetRequest | undefined
+  >(
+    ledgerId ? "/api/accounting/ledgers/budget/delete" : "/api/accounting/budget/delete",
+    fetcher.post,
+    {
+      throwOnError: false,
+      onSuccess: () => {
+        setConfirmOpen(false)
+        setOpen(false)
+        revalidateBudgetQueries()
+      },
+      onError: (error) => {
+        setRemoveMessage(error.message)
+        setConfirmOpen(false)
+      },
+    }
+  )
+  const busy = isUpdating || isDeleting
   const copy = periodCopy[budget?.period ?? "month"]
   const draftCopy = periodCopy[draftPeriod]
   const remainingCents = budget ? Math.max(0, budget.amountCents - budget.spentCents) : 0
@@ -110,43 +170,18 @@ export function AccountingBudget({
       return
     }
 
-    setSaving(true)
     setSaveMessage("")
     setRemoveMessage("")
-    try {
-      await onSave({
-        period: draftPeriod,
-        amountCents: Math.round(amount * 100),
-      })
-      setOpen(false)
-    } catch (error) {
-      setSaveMessage(
-        error instanceof RequestError || error instanceof Error
-          ? error.message
-          : "保存失败，请稍后再试"
-      )
-    } finally {
-      setSaving(false)
-    }
+    await updateBudget(
+      ledgerId
+        ? { ledgerId, period: draftPeriod, amountCents: Math.round(amount * 100) }
+        : { period: draftPeriod, amountCents: Math.round(amount * 100) }
+    )
   }
 
   async function handleRemove() {
-    setRemoving(true)
     setRemoveMessage("")
-    try {
-      await onRemove()
-      setConfirmOpen(false)
-      setOpen(false)
-    } catch (error) {
-      setRemoveMessage(
-        error instanceof RequestError || error instanceof Error
-          ? error.message
-          : "关闭失败，请稍后再试"
-      )
-      setConfirmOpen(false)
-    } finally {
-      setRemoving(false)
-    }
+    await deleteBudget(ledgerId ? { ledgerId } : undefined)
   }
 
   const summary = budget ? (
@@ -283,27 +318,35 @@ export function AccountingBudget({
                 取消
               </DrawerClose>
               <Button type="submit" size="lg" disabled={busy}>
-                {saving ? <Loader2 className="animate-spin" /> : null}
-                {saving ? "保存中" : "保存额度"}
+                {isUpdating ? <Loader2 className="animate-spin" /> : null}
+                {isUpdating ? "保存中" : "保存额度"}
               </Button>
             </DrawerFooter>
           </form>
         </DrawerContent>
       </Drawer>
 
-      <Dialog open={confirmOpen} onOpenChange={(nextOpen) => !removing && setConfirmOpen(nextOpen)}>
+      <Dialog
+        open={confirmOpen}
+        onOpenChange={(nextOpen) => !isDeleting && setConfirmOpen(nextOpen)}
+      >
         <DialogContent showCloseButton={false}>
           <DialogHeader>
             <DialogTitle>关闭预算？</DialogTitle>
             <DialogDescription>关闭后将不再显示预算进度，你可以随时重新设置。</DialogDescription>
           </DialogHeader>
           <DialogFooter>
-            <DialogClose render={<Button type="button" variant="outline" disabled={removing} />}>
+            <DialogClose render={<Button type="button" variant="outline" disabled={isDeleting} />}>
               取消
             </DialogClose>
-            <Button type="button" variant="destructive" onClick={handleRemove} disabled={removing}>
-              {removing ? <Loader2 className="animate-spin" /> : null}
-              {removing ? "关闭中" : "确认关闭"}
+            <Button
+              type="button"
+              variant="destructive"
+              onClick={handleRemove}
+              disabled={isDeleting}
+            >
+              {isDeleting ? <Loader2 className="animate-spin" /> : null}
+              {isDeleting ? "关闭中" : "确认关闭"}
             </Button>
           </DialogFooter>
         </DialogContent>

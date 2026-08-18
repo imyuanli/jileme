@@ -2,11 +2,9 @@ import { cookies } from "next/headers"
 
 import { badRequest, fail, ok } from "@/lib/response"
 import { createClient } from "@/lib/supabase/server"
+import type { LoginRequest, LoginResponse } from "@/types/user"
 
-type LoginPayload = {
-  email?: unknown
-  password?: unknown
-}
+type LoginPayload = Partial<Record<keyof LoginRequest, unknown>>
 
 async function readPayload(request: Request): Promise<LoginPayload | null> {
   try {
@@ -37,9 +35,7 @@ export async function POST(request: Request) {
       return badRequest("邮箱或密码不正确，请检查后再试")
     }
 
-    return ok({
-      email: data.user?.email ?? email,
-    })
+    return ok({ email: data.user?.email ?? email } satisfies LoginResponse)
   } catch (error) {
     return fail(error)
   }

@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react"
 import { addMonths, format, parseISO, subMonths } from "date-fns"
 import { zhCN } from "date-fns/locale"
+import useSWR from "swr"
 import {
   ChevronLeft,
   ChevronRight,
@@ -13,12 +14,13 @@ import {
 } from "lucide-react"
 import { AccountingBudget } from "@/components/accounting/accounting-budget"
 import { useAccountingEntry } from "@/components/accounting/accounting-entry-provider"
+import { AccountingTransactionLedgers } from "@/components/accounting/accounting-transaction-ledgers"
 import { Button } from "@/components/ui/button"
 import { Empty, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty"
 import { Skeleton } from "@/components/ui/skeleton"
-import { useAccounting } from "@/hooks/use-accounting"
-import type { AccountingTransaction } from "@/lib/api/accounting"
 import { ACCOUNTING_CATEGORIES, getAccountingCategory } from "@/lib/constants/accounting"
+import { fetcher } from "@/lib/request"
+import type { AccountingOverview, AccountingTransaction } from "@/types/accounting"
 
 const money = new Intl.NumberFormat("zh-CN", {
   style: "currency",
@@ -31,7 +33,10 @@ export function AccountingDashboard() {
   const [monthDate, setMonthDate] = useState(() => new Date())
   const month = format(monthDate, "yyyy-MM")
   const currentMonth = format(new Date(), "yyyy-MM")
-  const { data, error, isLoading, saveBudget, removeBudget } = useAccounting(month)
+  const { data, error, isLoading, mutate } = useSWR<AccountingOverview>(
+    `/api/accounting/overview?month=${month}`,
+    fetcher.get
+  )
   const balanceCents = (data?.incomeCents ?? 0) - (data?.expenseCents ?? 0)
 
   const transactionGroups = useMemo(() => {
@@ -47,8 +52,8 @@ export function AccountingDashboard() {
   }, [data?.transactions])
 
   return (
-    <div className="flex w-full flex-col gap-4 lg:gap-6">
-      <h1 className="sr-only">记账</h1>
+    <div className="flex w-full flex-col gap-4 pb-16 lg:gap-6 lg:pb-0">
+      <h1 className="sr-only">明细</h1>
       <main className="grid min-w-0 gap-4 lg:grid-cols-[minmax(20rem,24rem)_minmax(0,1fr)] lg:items-start lg:gap-6">
         {error ? (
           <div className="rounded-md bg-destructive/10 px-4 py-3 text-sm text-destructive lg:col-span-2">
@@ -61,7 +66,7 @@ export function AccountingDashboard() {
             <section
               id="budget"
               className="flex scroll-mt-6 flex-col gap-4 lg:sticky lg:top-8"
-              aria-label="记账概览"
+              aria-label="明细概况"
             >
               <section className="hidden rounded-lg border border-border bg-card p-4 shadow-xs lg:block">
                 <div className="flex items-start gap-3">
@@ -132,12 +137,7 @@ export function AccountingDashboard() {
                 </div>
 
                 {month === currentMonth && data ? (
-                  <AccountingBudget
-                    compact
-                    budget={data.budget}
-                    onSave={saveBudget}
-                    onRemove={removeBudget}
-                  />
+                  <AccountingBudget compact budget={data.budget} onChanged={mutate} />
                 ) : null}
               </section>
 
@@ -151,7 +151,7 @@ export function AccountingDashboard() {
                   </span>
                   <div>
                     <p className="text-xs text-muted-foreground">当前月份</p>
-                    <p className="text-sm font-medium">概览</p>
+                    <p className="text-sm font-medium">明细</p>
                   </div>
                 </div>
                 <div className="mb-2 flex h-10 items-center justify-between gap-3">
@@ -205,12 +205,7 @@ export function AccountingDashboard() {
                   isLoading || !data ? (
                     <Skeleton className="mt-3 h-24 w-full" />
                   ) : (
-                    <AccountingBudget
-                      compact
-                      budget={data.budget}
-                      onSave={saveBudget}
-                      onRemove={removeBudget}
-                    />
+                    <AccountingBudget compact budget={data.budget} onChanged={mutate} />
                   )
                 ) : null}
               </section>
@@ -291,12 +286,16 @@ export function AccountingDashboard() {
                                   </p>
                                   <p className="mt-0.5 text-xs text-muted-foreground">
                                     {category?.label}
+                                    {transaction.ledgerAssignments.length
+                                      ? ` · ${transaction.ledgerAssignments.map((ledger) => ledger.name).join("、")}`
+                                      : " · 未加入账本"}
                                   </p>
                                 </div>
                                 <div className="shrink-0 text-sm font-semibold text-foreground tabular-nums">
                                   {income ? "+" : "-"}
                                   {money.format(transaction.amountCents / 100)}
                                 </div>
+                                <AccountingTransactionLedgers transaction={transaction} />
                               </article>
                             )
                           })}

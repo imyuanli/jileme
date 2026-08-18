@@ -14,7 +14,7 @@ import {
   ItemMedia,
   ItemTitle,
 } from "@/components/ui/item"
-import type { AccountingHomeBlock as AccountingHomeBlockData } from "@/lib/api/home"
+import type { AccountingHomeBlock as AccountingHomeBlockData } from "@/types/home"
 import { getAccountingCategory } from "@/lib/constants/accounting"
 
 const money = new Intl.NumberFormat("zh-CN", {

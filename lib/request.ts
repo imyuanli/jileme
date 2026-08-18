@@ -1,11 +1,6 @@
-type HttpMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE"
-type ApiCode = number | string
+import type { ApiCode, ApiResponse } from "@/types/api"
 
-export type ApiResponse<T> = {
-  code: ApiCode
-  message: string
-  data: T | null
-}
+type HttpMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE"
 
 export type RequestOptions<TArg = unknown> = {
   arg?: TArg
@@ -14,6 +9,8 @@ export type RequestOptions<TArg = unknown> = {
   cache?: RequestCache
   credentials?: RequestCredentials
 }
+
+type MutationOptions<TArg> = Readonly<{ arg: TArg }>
 
 export class RequestError extends Error {
   status: number
@@ -229,12 +226,6 @@ export async function request<T>(
 export const fetcher = {
   get: <T>(url: string, options?: RequestOptions) =>
     request<T>(normalizeApiPath(url), "GET", options),
-  post: <T, TArg = unknown>(url: string, arg?: TArg, options?: RequestOptions<TArg>) =>
-    request<T>(normalizeApiPath(url), "POST", { ...options, arg }),
-  put: <T, TArg = unknown>(url: string, arg?: TArg, options?: RequestOptions<TArg>) =>
-    request<T>(normalizeApiPath(url), "PUT", { ...options, arg }),
-  patch: <T, TArg = unknown>(url: string, arg?: TArg, options?: RequestOptions<TArg>) =>
-    request<T>(normalizeApiPath(url), "PATCH", { ...options, arg }),
-  delete: <T>(url: string, options?: RequestOptions) =>
-    request<T>(normalizeApiPath(url), "DELETE", options),
+  post: <T, TArg = undefined>(url: string, { arg }: MutationOptions<TArg>) =>
+    request<T>(normalizeApiPath(url), "POST", { arg }),
 }

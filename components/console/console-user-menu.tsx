@@ -4,6 +4,7 @@ import { useState } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { ChevronsUpDown, LogOut, UserRound, UserRoundX } from "lucide-react"
+import useSWRMutation from "swr/mutation"
 
 import { DiceBearAvatar } from "@/components/dice-bear-avatar"
 import {
@@ -18,30 +19,32 @@ import {
 import { SidebarMenuButton, SidebarMenuSkeleton, useSidebar } from "@/components/ui/sidebar"
 import { Spinner } from "@/components/ui/spinner"
 import { useUser } from "@/hooks/use-user"
-import { fetcher } from "@/lib/request"
+import { fetcher, RequestError } from "@/lib/request"
 
 export function ConsoleUserMenu() {
   const router = useRouter()
   const { isMobile } = useSidebar()
   const { user, error, isLoading, clearUser } = useUser()
-  const [pending, setPending] = useState(false)
   const [logoutError, setLogoutError] = useState("")
-
-  async function handleLogout() {
-    if (pending) return
-
-    setPending(true)
-    setLogoutError("")
-
-    try {
-      await fetcher.post<null>("/api/auth/logout")
+  const { trigger: logout, isMutating: isLoggingOut } = useSWRMutation<
+    null,
+    RequestError,
+    string,
+    undefined
+  >("/api/auth/logout", fetcher.post, {
+    throwOnError: false,
+    onSuccess: async () => {
       await clearUser()
       router.replace("/login")
       router.refresh()
-    } catch {
-      setLogoutError("退出失败，请稍后再试")
-      setPending(false)
-    }
+    },
+    onError: () => setLogoutError("退出失败，请稍后再试"),
+  })
+
+  async function handleLogout() {
+    if (isLoggingOut) return
+    setLogoutError("")
+    await logout()
   }
 
   if (isLoading) {
@@ -87,9 +90,9 @@ export function ConsoleUserMenu() {
             <UserRound aria-hidden="true" />
             <span>账号设置</span>
           </DropdownMenuItem>
-          <DropdownMenuItem onClick={() => void handleLogout()} disabled={pending}>
-            {pending ? <Spinner /> : <LogOut aria-hidden="true" />}
-            <span>{pending ? "正在退出" : "退出登录"}</span>
+          <DropdownMenuItem onClick={() => void handleLogout()} disabled={isLoggingOut}>
+            {isLoggingOut ? <Spinner /> : <LogOut aria-hidden="true" />}
+            <span>{isLoggingOut ? "正在退出" : "退出登录"}</span>
           </DropdownMenuItem>
           {logoutError ? <DropdownMenuLabel>{logoutError}</DropdownMenuLabel> : null}
         </DropdownMenuGroup>

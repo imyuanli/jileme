@@ -14,8 +14,7 @@ export async function GET(request: Request) {
     const dateKey = new URL(request.url).searchParams.get("date") ?? ""
     if (!isDateKey(dateKey)) return badRequest("日期格式不正确")
 
-    const supabase = createClient(await cookies())
-    return ok(await getHomeDay(supabase, user.id, dateKey))
+    return ok(await getHomeDay(createClient(await cookies()), user.id, dateKey))
   } catch {
     return fail(undefined, "读取首页失败，请稍后再试")
   }

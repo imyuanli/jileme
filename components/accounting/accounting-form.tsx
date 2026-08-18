@@ -2,12 +2,15 @@
 
 import { zodResolver } from "@hookform/resolvers/zod"
 import { format } from "date-fns"
-import { CheckIcon } from "lucide-react"
+import { CheckIcon, LibraryBig } from "lucide-react"
+import { useState } from "react"
 import { Controller, useForm, useWatch } from "react-hook-form"
+import useSWR from "swr"
 import * as z from "zod"
 
 import { DatePicker } from "@/components/date-picker"
 import { Button } from "@/components/ui/button"
+import { Checkbox } from "@/components/ui/checkbox"
 import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field"
 import {
   InputGroup,
@@ -25,9 +28,10 @@ import {
 } from "@/components/ui/select"
 import { Spinner } from "@/components/ui/spinner"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
-import type { AccountingType, CreateAccountingTransactionInput } from "@/lib/api/accounting"
 import { ACCOUNTING_CATEGORIES, ACCOUNTING_CATEGORY_CODES } from "@/lib/constants/accounting"
-import { RequestError } from "@/lib/request"
+import { fetcher, RequestError } from "@/lib/request"
+import type { AccountingType, CreateAccountingTransactionRequest } from "@/types/accounting"
+import type { AccountingLedgerOption } from "@/types/accounting-ledgers"
 import { Textarea } from "@/components/ui/textarea"
 
 const accountingFormSchema = z
@@ -57,7 +61,8 @@ const accountingFormSchema = z
 type AccountingFormValues = z.infer<typeof accountingFormSchema>
 
 type AccountingFormProps = {
-  onSubmit: (input: CreateAccountingTransactionInput) => Promise<void>
+  initialLedgerIds: string[] | null
+  onSubmit: (input: CreateAccountingTransactionRequest) => Promise<void>
   onSuccess?: () => void
 }
 
@@ -69,7 +74,12 @@ function isAccountingType(value: unknown): value is AccountingType {
   return value === "expense" || value === "income"
 }
 
-export function AccountingForm({ onSubmit, onSuccess }: AccountingFormProps) {
+export function AccountingForm({ initialLedgerIds, onSubmit, onSuccess }: AccountingFormProps) {
+  const { data: ledgerOptions, isLoading: ledgerOptionsLoading } = useSWR<AccountingLedgerOption[]>(
+    "/api/accounting/ledgers/options",
+    fetcher.get
+  )
+  const [selectedLedgerIds, setSelectedLedgerIds] = useState<string[] | null>(initialLedgerIds)
   const form = useForm<AccountingFormValues>({
     resolver: zodResolver(accountingFormSchema),
     defaultValues: {
@@ -97,6 +107,10 @@ export function AccountingForm({ onSubmit, onSuccess }: AccountingFormProps) {
         amountCents: Math.round(Number(values.amount) * 100),
         note: values.note,
         occurredOn: format(values.occurredOn, "yyyy-MM-dd"),
+        ledgerSelection:
+          selectedLedgerIds === null
+            ? { mode: "quick-defaults" }
+            : { mode: "explicit", ledgerIds: selectedLedgerIds },
       })
       onSuccess?.()
     } catch (error) {
@@ -256,6 +270,56 @@ export function AccountingForm({ onSubmit, onSuccess }: AccountingFormProps) {
             </Field>
           )}
         />
+
+        <Field>
+          <FieldLabel>加入账本（可选）</FieldLabel>
+          {ledgerOptionsLoading ? (
+            <p className="text-sm text-muted-foreground">正在读取账本…</p>
+          ) : (ledgerOptions?.filter((ledger) => ledger.writable).length ?? 0) === 0 ? (
+            <div className="flex items-center gap-2 rounded-md border border-dashed border-border px-3 py-2 text-sm text-muted-foreground">
+              <LibraryBig className="size-4" aria-hidden="true" />
+              不选也可以，这笔账只会出现在明细里
+            </div>
+          ) : (
+            <div className="grid gap-2 rounded-md border border-border p-3">
+              {ledgerOptions
+                ?.filter((ledger) => ledger.writable)
+                .map((ledger) => {
+                  const checked = (
+                    selectedLedgerIds ??
+                    ledgerOptions.filter((item) => item.isQuickDefault).map((item) => item.id)
+                  ).includes(ledger.id)
+
+                  return (
+                    <label key={ledger.id} className="flex items-center gap-3 text-sm">
+                      <Checkbox
+                        checked={checked}
+                        onCheckedChange={(nextChecked) => {
+                          const current =
+                            selectedLedgerIds ??
+                            ledgerOptions
+                              .filter((item) => item.isQuickDefault)
+                              .map((item) => item.id)
+                          setSelectedLedgerIds(
+                            nextChecked
+                              ? [...new Set([...current, ledger.id])]
+                              : current.filter((id) => id !== ledger.id)
+                          )
+                        }}
+                      />
+                      <span className="min-w-0 flex-1 truncate">{ledger.name}</span>
+                      {ledger.isQuickDefault && initialLedgerIds === null ? (
+                        <span className="text-xs text-muted-foreground">快速默认</span>
+                      ) : null}
+                    </label>
+                  )
+                })}
+            </div>
+          )}
+          <p className="text-xs text-muted-foreground">
+            同一笔账可以加入多个账本；不选择时仍会保留在你的明细中。
+          </p>
+        </Field>
 
         {form.formState.errors.root?.message ? (
           <FieldError>{form.formState.errors.root.message}</FieldError>

@@ -1,6 +1,4 @@
-import { fetcher } from "@/lib/request"
-
-import type { AccountingType } from "@/lib/api/accounting"
+import type { AccountingType } from "@/types/accounting"
 
 export type HomeSlot = "focus" | "records"
 
@@ -43,8 +41,4 @@ export type HomeBlock = AccountingHomeBlock | HomeModuleErrorBlock
 export type HomeDayData = {
   dateKey: string
   blocks: HomeBlock[]
-}
-
-export function getHomeDay(url: string) {
-  return fetcher.get<HomeDayData>(url)
 }

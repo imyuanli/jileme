@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js"
 
-import type { AccountingHomeBlock, AccountingHomeTransaction } from "@/lib/api/home"
+import type { AccountingHomeBlock, AccountingHomeTransaction } from "@/types/home"
 
 type AccountingHomeRow = {
   id: string

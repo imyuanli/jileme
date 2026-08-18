@@ -16,13 +16,14 @@ import {
   DrawerTitle,
 } from "@/components/ui/drawer"
 import { useIsMobile } from "@/hooks/use-mobile"
-import type { CreateAccountingTransactionInput } from "@/lib/api/accounting"
+import type { CreateAccountingTransactionRequest } from "@/types/accounting"
 
 type AccountingEntryDrawerProps = {
   open: boolean
   formSessionId: number
+  initialLedgerIds: string[] | null
   onOpenChange: (open: boolean) => void
-  onSubmit: (input: CreateAccountingTransactionInput) => Promise<void>
+  onSubmit: (input: CreateAccountingTransactionRequest) => Promise<void>
   onSuccess?: () => void
 }
 
@@ -32,6 +33,7 @@ const DESCRIPTION = "新增一条收入或支出记录"
 export function AccountingEntryDrawer({
   open,
   formSessionId,
+  initialLedgerIds,
   onOpenChange,
   onSubmit,
   onSuccess,
@@ -51,8 +53,13 @@ export function AccountingEntryDrawer({
             <DrawerTitle>{TITLE}</DrawerTitle>
             <DrawerDescription>{DESCRIPTION}</DrawerDescription>
           </DrawerHeader>
-          <div className="p-4">
-            <AccountingForm key={formSessionId} onSubmit={onSubmit} onSuccess={handleSuccess} />
+          <div className="overflow-y-auto p-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
+            <AccountingForm
+              key={formSessionId}
+              initialLedgerIds={initialLedgerIds}
+              onSubmit={onSubmit}
+              onSuccess={handleSuccess}
+            />
           </div>
         </DrawerContent>
       </Drawer>
@@ -61,12 +68,17 @@ export function AccountingEntryDrawer({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
+      <DialogContent className="max-h-[calc(100svh-2rem)] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>{TITLE}</DialogTitle>
           <DialogDescription>{DESCRIPTION}</DialogDescription>
         </DialogHeader>
-        <AccountingForm key={formSessionId} onSubmit={onSubmit} onSuccess={handleSuccess} />
+        <AccountingForm
+          key={formSessionId}
+          initialLedgerIds={initialLedgerIds}
+          onSubmit={onSubmit}
+          onSuccess={handleSuccess}
+        />
       </DialogContent>
     </Dialog>
   )

@@ -2,12 +2,19 @@ import { redirect } from "next/navigation"
 
 import { LoginForm } from "./login-form"
 import { getCurrentUser } from "@/lib/server/auth"
+import { getSafeNextPath } from "@/lib/safe-next-path"
 
-export default async function LoginPage() {
+export default async function LoginPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ next?: string | string[] }>
+}) {
   const user = await getCurrentUser()
+  const nextValue = (await searchParams).next
+  const nextPath = getSafeNextPath(Array.isArray(nextValue) ? nextValue[0] : nextValue)
 
   if (user) {
-    redirect("/console")
+    redirect(nextPath)
   }
 
   return (
@@ -43,7 +50,7 @@ export default async function LoginPage() {
           </div>
         </div>
         <div className="mx-auto w-full max-w-md">
-          <LoginForm />
+          <LoginForm nextPath={nextPath} />
         </div>
       </section>
     </main>

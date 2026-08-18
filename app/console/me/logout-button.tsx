@@ -2,40 +2,31 @@
 
 import { useState } from "react"
 import { useRouter } from "next/navigation"
+import useSWRMutation from "swr/mutation"
 
 import { Button } from "@/components/ui/button"
 import { RequestError, fetcher } from "@/lib/request"
 
-function getErrorMessage(error: unknown) {
-  if (error instanceof RequestError) {
-    return error.message
-  }
-
-  if (error instanceof Error) {
-    return error.message
-  }
-
-  return "退出登录失败，请稍后再试"
-}
-
 export function LogoutButton() {
   const router = useRouter()
-  const [pending, setPending] = useState(false)
   const [message, setMessage] = useState("")
-
-  async function handleLogout() {
-    setPending(true)
-    setMessage("")
-
-    try {
-      await fetcher.post<null>("/api/auth/logout")
+  const { trigger: logout, isMutating: isLoggingOut } = useSWRMutation<
+    null,
+    RequestError,
+    string,
+    undefined
+  >("/api/auth/logout", fetcher.post, {
+    throwOnError: false,
+    onSuccess: () => {
       router.replace("/login")
       router.refresh()
-    } catch (error) {
-      setMessage(getErrorMessage(error))
-    } finally {
-      setPending(false)
-    }
+    },
+    onError: (logoutError) => setMessage(logoutError.message),
+  })
+
+  async function handleLogout() {
+    setMessage("")
+    await logout()
   }
 
   return (
@@ -43,11 +34,11 @@ export function LogoutButton() {
       <Button
         type="button"
         variant="outline"
-        disabled={pending}
+        disabled={isLoggingOut}
         onClick={handleLogout}
         className="h-12 w-full rounded-full border-stone-300 bg-white/70 px-5 sm:w-fit"
       >
-        {pending ? "退出中..." : "退出登录"}
+        {isLoggingOut ? "退出中..." : "退出登录"}
       </Button>
       {message ? <p className="text-sm text-destructive">{message}</p> : null}
     </div>

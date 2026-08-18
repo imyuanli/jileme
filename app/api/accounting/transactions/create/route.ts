@@ -1,33 +1,25 @@
 import { cookies } from "next/headers"
 
-import type { AccountingType, CreateAccountingTransactionInput } from "@/lib/api/accounting"
 import { ACCOUNTING_CATEGORY_CODES } from "@/lib/constants/accounting"
 import { isDateKey } from "@/lib/date-key"
-import { badRequest, created, fail, ok, unauthorized } from "@/lib/response"
-import { createAccountingTransaction, getAccountingMonth } from "@/lib/server/accounting"
+import { badRequest, created, fail, unauthorized } from "@/lib/response"
+import { createAccountingTransaction } from "@/lib/server/accounting"
+import { readLedgerIds } from "@/lib/server/accounting-ledger-route"
 import { getCurrentUser } from "@/lib/server/auth"
 import { createClient } from "@/lib/supabase/server"
+import type {
+  AccountingLedgerSelection,
+  AccountingType,
+  CreateAccountingTransactionRequest,
+} from "@/types/accounting"
 
-function isValidMonth(month: string) {
-  if (!/^\d{4}-\d{2}$/.test(month)) return false
+function parseLedgerSelection(value: unknown): AccountingLedgerSelection | null {
+  if (typeof value !== "object" || value === null || !("mode" in value)) return null
+  if (value.mode === "quick-defaults") return { mode: "quick-defaults" }
+  if (value.mode !== "explicit" || !("ledgerIds" in value)) return null
 
-  const [year, monthNumber] = month.split("-").map(Number)
-  return year >= 2000 && year <= 2100 && monthNumber >= 1 && monthNumber <= 12
-}
-
-export async function GET(request: Request) {
-  try {
-    const user = await getCurrentUser()
-    if (!user) return unauthorized()
-
-    const month = new URL(request.url).searchParams.get("month") ?? ""
-    if (!isValidMonth(month)) return badRequest("月份格式不正确")
-
-    const supabase = createClient(await cookies())
-    return ok(await getAccountingMonth(supabase, user.id, month))
-  } catch (error) {
-    return fail(error)
-  }
+  const ledgerIds = readLedgerIds(value.ledgerIds)
+  return ledgerIds ? { mode: "explicit", ledgerIds } : null
 }
 
 export async function POST(request: Request) {
@@ -35,17 +27,18 @@ export async function POST(request: Request) {
     const user = await getCurrentUser()
     if (!user) return unauthorized()
 
-    const payload = (await request.json()) as Partial<CreateAccountingTransactionInput>
+    const payload = (await request.json()) as Partial<CreateAccountingTransactionRequest>
     const type: AccountingType | null =
       payload.type === "expense" || payload.type === "income" ? payload.type : null
     const note = typeof payload.note === "string" ? payload.note.trim() : ""
     const category = typeof payload.category === "string" ? payload.category : ""
     const occurredOn = typeof payload.occurredOn === "string" ? payload.occurredOn : ""
+    const ledgerSelection = parseLedgerSelection(payload.ledgerSelection)
 
     if (!type || !ACCOUNTING_CATEGORY_CODES[type].has(category)) {
       return badRequest("请选择正确的收支分类")
     }
-
+    if (!ledgerSelection) return badRequest("账本选择不正确")
     if (
       !Number.isSafeInteger(payload.amountCents) ||
       Number(payload.amountCents) <= 0 ||
@@ -53,21 +46,17 @@ export async function POST(request: Request) {
     ) {
       return badRequest("请输入正确的金额")
     }
-
     if (note.length > 200) return badRequest("备注最多 200 个字")
-    if (!isDateKey(occurredOn)) {
-      return badRequest("请选择正确的记账日期")
-    }
+    if (!isDateKey(occurredOn)) return badRequest("请选择正确的记账日期")
 
-    const supabase = createClient(await cookies())
-    const transaction = await createAccountingTransaction(supabase, user.id, {
+    const transaction = await createAccountingTransaction(createClient(await cookies()), user.id, {
       type,
       category,
       amountCents: Number(payload.amountCents),
       note,
       occurredOn,
+      ledgerSelection,
     })
-
     return created(transaction, "已记下这笔账")
   } catch (error) {
     if (error instanceof SyntaxError) return badRequest("请求内容不正确")
