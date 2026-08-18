@@ -4,7 +4,7 @@ import type {
   AccountingTransaction,
 } from "@/types/accounting"
 
-export type AccountingLedgerRole = "owner" | "editor" | "viewer"
+export type AccountingLedgerRole = "owner" | "editor"
 export type AccountingLedgerMemberRole = Exclude<AccountingLedgerRole, "owner">
 
 export type AccountingLedgerSummary = {
@@ -52,20 +52,11 @@ export type AccountingLedgerMember = {
   isCurrentUser: boolean
 }
 
-export type AccountingLedgerInvite = {
-  id: string
-  role: AccountingLedgerMemberRole
-  expiresAt: string
-  acceptedAt: string | null
-  revokedAt: string | null
-  createdAt: string
-}
-
 export type AccountingLedgerSettingsData = {
   ledger: Pick<AccountingLedgerDetail, "id" | "name" | "role" | "isQuickDefault">
   budget: AccountingBudgetStatus | null
   members: AccountingLedgerMember[]
-  invites: AccountingLedgerInvite[]
+  invitePath: string
 }
 
 export type CreateLedgerRequest = {
@@ -124,37 +115,29 @@ export type DeleteLedgerBudgetRequest = {
 
 export type DeleteLedgerBudgetResponse = DeleteLedgerBudgetRequest
 
-export type UpdateLedgerMemberRequest = {
-  ledgerId: string
-  userId: string
-  role: AccountingLedgerMemberRole
-}
-
-export type UpdateLedgerMemberResponse = AccountingLedgerMember
-
 export type RemoveLedgerMemberRequest = {
   ledgerId: string
-  userId: string
+  userId?: string
 }
 
-export type RemoveLedgerMemberResponse = RemoveLedgerMemberRequest
+export type RemoveLedgerMemberResponse = {
+  ledgerId: string
+  userId: string
+}
 
 export type CreateLedgerInviteRequest = {
   ledgerId: string
-  role: AccountingLedgerMemberRole
 }
 
 export type CreateLedgerInviteResponse = {
-  invite: AccountingLedgerInvite
   invitePath: string
 }
 
-export type RevokeLedgerInviteRequest = {
+export type ResetLedgerInviteRequest = {
   ledgerId: string
-  inviteId: string
 }
 
-export type RevokeLedgerInviteResponse = RevokeLedgerInviteRequest
+export type ResetLedgerInviteResponse = CreateLedgerInviteResponse
 
 export type AcceptLedgerInviteRequest = {
   token: string

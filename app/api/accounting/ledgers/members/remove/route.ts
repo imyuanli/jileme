@@ -17,7 +17,7 @@ export async function POST(request: Request) {
 
     const payload = (await request.json()) as Partial<RemoveLedgerMemberRequest>
     const ledgerId = typeof payload.ledgerId === "string" ? payload.ledgerId : ""
-    const userId = typeof payload.userId === "string" ? payload.userId : ""
+    const userId = payload.userId === undefined ? user.id : payload.userId
     if (!UUID_PATTERN.test(ledgerId) || !UUID_PATTERN.test(userId)) {
       return badRequest("账本或成员编号不正确")
     }

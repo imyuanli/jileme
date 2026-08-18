@@ -25,16 +25,31 @@ import type {
 
 export function AccountingTransactionLedgers({
   transaction,
+  open: controlledOpen,
+  onOpenChange,
+  showTrigger = true,
 }: {
   transaction: AccountingTransaction
+  open?: boolean
+  onOpenChange?: (open: boolean) => void
+  showTrigger?: boolean
 }) {
-  const [open, setOpen] = useState(false)
-  const [selectedIds, setSelectedIds] = useState<string[]>([])
+  const [internalOpen, setInternalOpen] = useState(false)
+  const [selectedIds, setSelectedIds] = useState<string[]>(() =>
+    transaction.ledgerAssignments.map((ledger) => ledger.id)
+  )
   const [message, setMessage] = useState("")
   const { data: options, isLoading } = useSWR<AccountingLedgerOption[]>(
     "/api/accounting/ledgers/options",
     fetcher.get
   )
+  const open = controlledOpen ?? internalOpen
+
+  function setOpen(nextOpen: boolean) {
+    setInternalOpen(nextOpen)
+    onOpenChange?.(nextOpen)
+  }
+
   const { trigger: updateTransactionLedgers, isMutating: isUpdating } = useSWRMutation<
     UpdateTransactionLedgersResponse,
     RequestError,
@@ -70,19 +85,21 @@ export function AccountingTransactionLedgers({
 
   return (
     <>
-      <Button
-        type="button"
-        variant="ghost"
-        size="icon-sm"
-        onClick={() => {
-          setSelectedIds(transaction.ledgerAssignments.map((ledger) => ledger.id))
-          setOpen(true)
-        }}
-        aria-label="调整账本归属"
-        title="调整账本归属"
-      >
-        <BookPlus />
-      </Button>
+      {showTrigger ? (
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-sm"
+          onClick={() => {
+            setSelectedIds(transaction.ledgerAssignments.map((ledger) => ledger.id))
+            setOpen(true)
+          }}
+          aria-label="调整账本归属"
+          title="调整账本归属"
+        >
+          <BookPlus />
+        </Button>
+      ) : null}
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent>
           <DialogHeader>

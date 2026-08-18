@@ -45,6 +45,22 @@ export type CreateAccountingTransactionRequest = {
 
 export type CreateAccountingTransactionResponse = AccountingTransaction
 
+export type UpdateAccountingTransactionRequest = Omit<
+  CreateAccountingTransactionRequest,
+  "ledgerSelection"
+> & {
+  transactionId: string
+  ledgerIds: string[]
+}
+
+export type UpdateAccountingTransactionResponse = AccountingTransaction
+
+export type DeleteAccountingTransactionRequest = {
+  transactionId: string
+}
+
+export type DeleteAccountingTransactionResponse = DeleteAccountingTransactionRequest
+
 export type UpdateAccountingBudgetRequest = {
   period: AccountingPeriod
   amountCents: number

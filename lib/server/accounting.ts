@@ -6,8 +6,10 @@ import type {
   AccountingPeriod,
   AccountingTransaction,
   CreateAccountingTransactionRequest,
+  UpdateAccountingTransactionRequest,
   UpdateAccountingBudgetRequest,
 } from "@/types/accounting"
+import { AccountingLedgerError } from "@/lib/server/accounting-ledger-error"
 import { getAccountingPeriodStarts } from "@/lib/server/accounting-period"
 
 type TransactionRow = {
@@ -179,10 +181,57 @@ export async function getOwnedAccountingTransaction(
     .maybeSingle()
 
   if (error || !data) {
-    throw new Error("账单不存在或你无权调整")
+    throw new AccountingLedgerError("LEDGER_FORBIDDEN", "账单不存在或你无权操作")
   }
 
   return mapAccountingTransaction(data as TransactionRow)
+}
+
+export async function updateAccountingTransaction(
+  supabase: SupabaseClient,
+  userId: string,
+  input: UpdateAccountingTransactionRequest
+) {
+  await getOwnedAccountingTransaction(supabase, userId, input.transactionId)
+
+  const { data, error } = await supabase
+    .rpc("update_accounting_transaction_with_ledgers", {
+      p_transaction_id: input.transactionId,
+      p_type: input.type,
+      p_amount_cents: input.amountCents,
+      p_category: input.category,
+      p_note: input.note,
+      p_occurred_on: input.occurredOn,
+      p_ledger_ids: input.ledgerIds,
+    })
+    .single()
+
+  if (error || !data) {
+    throw new Error("保存账单修改失败，请稍后再试")
+  }
+
+  return getOwnedAccountingTransaction(supabase, userId, input.transactionId)
+}
+
+export async function deleteAccountingTransaction(
+  supabase: SupabaseClient,
+  userId: string,
+  transactionId: string
+) {
+  await getOwnedAccountingTransaction(supabase, userId, transactionId)
+
+  const { data, error } = await supabase
+    .from("accounting_transactions")
+    .delete()
+    .eq("id", transactionId)
+    .eq("user_id", userId)
+    .select("id")
+    .maybeSingle()
+
+  if (error) throw new Error("删除账单失败，请稍后再试")
+  if (!data) {
+    throw new AccountingLedgerError("LEDGER_FORBIDDEN", "账单不存在或你无权操作")
+  }
 }
 
 export async function setAccountingBudget(

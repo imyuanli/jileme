@@ -1,11 +1,10 @@
-import { createHash, randomBytes, randomUUID } from "node:crypto"
+import { randomBytes, randomUUID } from "node:crypto"
 
 import type { SupabaseClient } from "@supabase/supabase-js"
 
 import type { AccountingBudgetStatus, AccountingTransaction } from "@/types/accounting"
 import type {
   AccountingLedgerDetail,
-  AccountingLedgerInvite,
   AccountingLedgerMember,
   AccountingLedgerMemberRole,
   AccountingLedgerOption,
@@ -44,6 +43,10 @@ type LedgerTransactionRow = {
         note: string
         occurred_on: string
         created_at: string
+        accounting_transaction_ledgers?: {
+          ledger_id: string
+          accounting_ledgers: { id: string; name: string } | { id: string; name: string }[] | null
+        }[]
       }
     | {
         id: string
@@ -54,6 +57,10 @@ type LedgerTransactionRow = {
         note: string
         occurred_on: string
         created_at: string
+        accounting_transaction_ledgers?: {
+          ledger_id: string
+          accounting_ledgers: { id: string; name: string } | { id: string; name: string }[] | null
+        }[]
       }[]
     | null
 }
@@ -63,18 +70,13 @@ type BudgetRow = {
   amount_cents: number
 }
 
-type InviteRow = {
-  id: string
-  role: AccountingLedgerMemberRole
-  expires_at: string
-  accepted_at: string | null
-  revoked_at: string | null
-  created_at: string
+type InviteLinkRow = {
+  token: string
 }
 
 const LEDGER_SELECT = "id,name,owner_user_id,owner_label,accounting_ledger_members(user_id,role)"
 const LEDGER_TRANSACTION_SELECT =
-  "ledger_id,accounting_transactions!inner(id,user_id,type,amount_cents,category,note,occurred_on,created_at)"
+  "ledger_id,accounting_transactions!inner(id,user_id,type,amount_cents,category,note,occurred_on,created_at,accounting_transaction_ledgers(ledger_id,accounting_ledgers(id,name)))"
 
 function getNextMonth(month: string) {
   const [year, monthNumber] = month.split("-").map(Number)
@@ -93,17 +95,6 @@ function getRole(ledger: LedgerRow, userId: string): AccountingLedgerRole {
   const member = ledger.accounting_ledger_members?.find((item) => item.user_id === userId)
   if (!member) throw new AccountingLedgerError("LEDGER_NOT_FOUND", "账本不存在或你已无法访问")
   return member.role
-}
-
-function mapInvite(row: InviteRow): AccountingLedgerInvite {
-  return {
-    id: row.id,
-    role: row.role,
-    expiresAt: row.expires_at,
-    acceptedAt: row.accepted_at,
-    revokedAt: row.revoked_at,
-    createdAt: row.created_at,
-  }
 }
 
 async function getLedgerRow(supabase: SupabaseClient, ledgerId: string) {
@@ -215,7 +206,7 @@ export async function getAccountingLedgerOptions(
       id: ledger.id,
       name: ledger.name,
       role,
-      writable: role !== "viewer",
+      writable: true,
       isQuickDefault: quickDefaults.has(ledger.id),
     }
   })
@@ -299,14 +290,19 @@ export async function getAccountingLedgerDetail(
       note: row.note,
       occurredOn: row.occurred_on,
       createdAt: row.created_at,
-      ledgerAssignments: [{ id: ledger.id, name: ledger.name }],
+      ledgerAssignments: (row.accounting_transaction_ledgers ?? []).flatMap((relation) => {
+        const assignedLedger = Array.isArray(relation.accounting_ledgers)
+          ? relation.accounting_ledgers[0]
+          : relation.accounting_ledgers
+        return assignedLedger ? [{ id: assignedLedger.id, name: assignedLedger.name }] : []
+      }),
     }
 
     return [
       {
         ...transaction,
         createdByCurrentUser: row.user_id === userId,
-        canRemoveFromLedger: role === "owner" || row.user_id === userId,
+        canRemoveFromLedger: row.user_id === userId,
       },
     ]
   })
@@ -368,7 +364,7 @@ export async function updateAccountingLedger(
 ) {
   const ledger = await getLedgerRow(supabase, ledgerId)
   if (getRole(ledger, userId) !== "owner") {
-    throw new AccountingLedgerError("LEDGER_FORBIDDEN", "只有账本所有者可以修改名称")
+    throw new AccountingLedgerError("LEDGER_FORBIDDEN", "只有账本创建人可以修改名称")
   }
 
   const { data, error } = await supabase
@@ -389,7 +385,7 @@ export async function deleteAccountingLedger(
 ) {
   const ledger = await getLedgerRow(supabase, ledgerId)
   if (getRole(ledger, userId) !== "owner") {
-    throw new AccountingLedgerError("LEDGER_FORBIDDEN", "只有账本所有者可以删除账本")
+    throw new AccountingLedgerError("LEDGER_FORBIDDEN", "只有账本创建人可以删除账本")
   }
   const { error } = await supabase.from("accounting_ledgers").delete().eq("id", ledgerId)
   if (error) throw new Error("删除账本失败，请稍后再试")
@@ -452,7 +448,7 @@ export async function setAccountingLedgerBudget(
 ) {
   const ledger = await getLedgerRow(supabase, ledgerId)
   if (getRole(ledger, userId) !== "owner") {
-    throw new AccountingLedgerError("LEDGER_FORBIDDEN", "只有账本所有者可以设置预算")
+    throw new AccountingLedgerError("LEDGER_FORBIDDEN", "只有账本创建人可以设置预算")
   }
   const { error } = await supabase.from("accounting_ledger_budget_settings").upsert({
     ledger_id: ledgerId,
@@ -470,7 +466,7 @@ export async function removeAccountingLedgerBudget(
 ) {
   const ledger = await getLedgerRow(supabase, ledgerId)
   if (getRole(ledger, userId) !== "owner") {
-    throw new AccountingLedgerError("LEDGER_FORBIDDEN", "只有账本所有者可以关闭预算")
+    throw new AccountingLedgerError("LEDGER_FORBIDDEN", "只有账本创建人可以关闭预算")
   }
   const { error } = await supabase
     .from("accounting_ledger_budget_settings")
@@ -484,8 +480,12 @@ export async function getAccountingLedgerSettings(
   userId: string,
   ledgerId: string
 ): Promise<AccountingLedgerSettingsData> {
-  const [ledger, quickDefaults, budget, membersResult, invitesResult] = await Promise.all([
-    getLedgerRow(supabase, ledgerId),
+  const ledger = await getLedgerRow(supabase, ledgerId)
+  if (getRole(ledger, userId) !== "owner") {
+    throw new AccountingLedgerError("LEDGER_FORBIDDEN", "只有账本创建人可以进入设置")
+  }
+
+  const [quickDefaults, budget, membersResult, inviteLinkResult] = await Promise.all([
     getQuickDefaultIds(supabase, userId),
     getLedgerBudget(supabase, ledgerId),
     supabase
@@ -494,14 +494,15 @@ export async function getAccountingLedgerSettings(
       .eq("ledger_id", ledgerId)
       .order("joined_at"),
     supabase
-      .from("accounting_ledger_invites")
-      .select("id,role,expires_at,accepted_at,revoked_at,created_at")
+      .from("accounting_ledger_invite_links")
+      .select("token")
       .eq("ledger_id", ledgerId)
-      .order("created_at", { ascending: false }),
+      .maybeSingle(),
   ])
   if (membersResult.error) throw new Error("读取账本成员失败，请稍后再试")
-  const role = getRole(ledger, userId)
-  if (role === "owner" && invitesResult.error) throw new Error("读取邀请记录失败，请稍后再试")
+  if (inviteLinkResult.error || !inviteLinkResult.data) {
+    throw new Error("读取邀请链接失败，请稍后再试")
+  }
 
   const members: AccountingLedgerMember[] = [
     {
@@ -522,44 +523,13 @@ export async function getAccountingLedgerSettings(
     ledger: {
       id: ledger.id,
       name: ledger.name,
-      role,
+      role: "owner",
       isQuickDefault: quickDefaults.has(ledger.id),
     },
     budget,
     members,
-    invites:
-      role === "owner" && !invitesResult.error
-        ? (invitesResult.data as InviteRow[]).map(mapInvite)
-        : [],
+    invitePath: `/invite/accounting/${(inviteLinkResult.data as InviteLinkRow).token}`,
   }
-}
-
-export async function updateAccountingLedgerMember(
-  supabase: SupabaseClient,
-  userId: string,
-  ledgerId: string,
-  memberUserId: string,
-  role: AccountingLedgerMemberRole
-) {
-  const ledger = await getLedgerRow(supabase, ledgerId)
-  if (getRole(ledger, userId) !== "owner") {
-    throw new AccountingLedgerError("LEDGER_FORBIDDEN", "只有账本所有者可以调整成员权限")
-  }
-  const { data, error } = await supabase
-    .from("accounting_ledger_members")
-    .update({ role })
-    .eq("ledger_id", ledgerId)
-    .eq("user_id", memberUserId)
-    .select("user_id,role,display_name")
-    .single()
-  if (error) throw new Error("调整成员权限失败，请稍后再试")
-  const member = data as LedgerMemberRow
-  return {
-    userId: member.user_id,
-    displayName: member.display_name,
-    role: member.role,
-    isCurrentUser: member.user_id === userId,
-  } satisfies AccountingLedgerMember
 }
 
 export async function removeAccountingLedgerMember(
@@ -574,7 +544,7 @@ export async function removeAccountingLedgerMember(
     throw new AccountingLedgerError("LEDGER_FORBIDDEN", "你无权移除该成员")
   }
   if (ledger.owner_user_id === memberUserId) {
-    throw new AccountingLedgerError("LEDGER_FORBIDDEN", "账本所有者不能退出账本")
+    throw new AccountingLedgerError("LEDGER_FORBIDDEN", "账本创建人不能退出账本")
   }
   const { error } = await supabase
     .from("accounting_ledger_members")
@@ -587,53 +557,47 @@ export async function removeAccountingLedgerMember(
 export async function createAccountingLedgerInvite(
   supabase: SupabaseClient,
   userId: string,
-  ledgerId: string,
-  role: AccountingLedgerMemberRole
+  ledgerId: string
 ): Promise<CreateLedgerInviteResponse> {
   const ledger = await getLedgerRow(supabase, ledgerId)
   if (getRole(ledger, userId) !== "owner") {
-    throw new AccountingLedgerError("LEDGER_FORBIDDEN", "只有账本所有者可以创建邀请")
+    throw new AccountingLedgerError("LEDGER_FORBIDDEN", "只有账本创建人可以创建邀请")
   }
 
-  const token = randomBytes(32).toString("base64url")
-  const tokenHash = createHash("sha256").update(token).digest()
-  const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString()
   const { data, error } = await supabase
-    .from("accounting_ledger_invites")
-    .insert({
-      ledger_id: ledgerId,
-      token_hash: `\\x${tokenHash.toString("hex")}`,
-      role,
-      created_by: userId,
-      expires_at: expiresAt,
-    })
-    .select("id,role,expires_at,accepted_at,revoked_at,created_at")
+    .from("accounting_ledger_invite_links")
+    .select("token")
+    .eq("ledger_id", ledgerId)
     .single()
-  if (error) throw new Error("创建邀请失败，请稍后再试")
+  if (error) throw new Error("读取邀请链接失败，请稍后再试")
 
   return {
-    invite: mapInvite(data as InviteRow),
-    invitePath: `/invite/accounting/${token}`,
+    invitePath: `/invite/accounting/${(data as InviteLinkRow).token}`,
   }
 }
 
-export async function revokeAccountingLedgerInvite(
+export async function resetAccountingLedgerInvite(
   supabase: SupabaseClient,
   userId: string,
-  ledgerId: string,
-  inviteId: string
-) {
+  ledgerId: string
+): Promise<CreateLedgerInviteResponse> {
   const ledger = await getLedgerRow(supabase, ledgerId)
   if (getRole(ledger, userId) !== "owner") {
-    throw new AccountingLedgerError("LEDGER_FORBIDDEN", "只有账本所有者可以撤销邀请")
+    throw new AccountingLedgerError("LEDGER_FORBIDDEN", "只有账本创建人可以重置邀请链接")
   }
-  const { error } = await supabase
-    .from("accounting_ledger_invites")
-    .update({ revoked_at: new Date().toISOString() })
+
+  const token = randomBytes(32).toString("hex")
+  const { data, error } = await supabase
+    .from("accounting_ledger_invite_links")
+    .update({ token, created_by: userId })
     .eq("ledger_id", ledgerId)
-    .eq("id", inviteId)
-    .is("accepted_at", null)
-  if (error) throw new Error("撤销邀请失败，请稍后再试")
+    .select("token")
+    .single()
+  if (error) throw new Error("重置邀请链接失败，请稍后再试")
+
+  return {
+    invitePath: `/invite/accounting/${(data as InviteLinkRow).token}`,
+  }
 }
 
 export async function acceptAccountingLedgerInvite(
@@ -647,17 +611,5 @@ export async function acceptAccountingLedgerInvite(
   })
   if (!error) return String(data)
 
-  const code = ["INVITE_INVALID", "INVITE_REVOKED", "INVITE_USED", "INVITE_EXPIRED"].find(
-    (candidate) => error.message.includes(candidate)
-  )
-  if (code === "INVITE_REVOKED") {
-    throw new AccountingLedgerError(code, "这个邀请已被撤销")
-  }
-  if (code === "INVITE_USED") {
-    throw new AccountingLedgerError(code, "这个邀请已经使用过了")
-  }
-  if (code === "INVITE_EXPIRED") {
-    throw new AccountingLedgerError(code, "这个邀请已经过期")
-  }
   throw new AccountingLedgerError("INVITE_INVALID", "邀请链接无效")
 }

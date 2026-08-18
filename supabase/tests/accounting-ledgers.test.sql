@@ -1,6 +1,6 @@
 begin;
 
-select plan(15);
+select plan(22);
 
 insert into auth.users (
   id,
@@ -39,7 +39,7 @@ insert into auth.users (
     '10000000-0000-0000-0000-000000000003',
     'authenticated',
     'authenticated',
-    'viewer@example.com',
+    'second-editor@example.com',
     '',
     '{}'::jsonb,
     '{}'::jsonb,
@@ -79,48 +79,26 @@ select is(
   'Owner can create and view a ledger'
 );
 
-reset role;
-
-insert into public.accounting_ledger_members (ledger_id, user_id, role, display_name)
-values
-  (
-    '20000000-0000-0000-0000-000000000001',
-    '10000000-0000-0000-0000-000000000002',
-    'editor',
-    'editor@example.com'
-  ),
-  (
-    '20000000-0000-0000-0000-000000000001',
-    '10000000-0000-0000-0000-000000000003',
-    'viewer',
-    'viewer@example.com'
-  );
-
-set local role authenticated;
-select set_config(
-  'request.jwt.claims',
-  '{"sub":"10000000-0000-0000-0000-000000000001","role":"authenticated"}',
-  true
+select is(
+  (select count(*)::integer from public.accounting_ledger_invite_links),
+  1,
+  'Creating a ledger creates exactly one reusable invite link'
 );
+
+update public.accounting_ledger_invite_links
+set
+  token = repeat('a', 64),
+  created_by = '10000000-0000-0000-0000-000000000001'
+where ledger_id = '20000000-0000-0000-0000-000000000001';
 
 select is(
-  (select count(*)::integer from public.accounting_ledger_members),
-  2,
-  'Owner can view ledger members'
-);
-
-insert into public.accounting_ledger_invites (
-  ledger_id,
-  token_hash,
-  role,
-  created_by,
-  expires_at
-) values (
-  '20000000-0000-0000-0000-000000000001',
-  extensions.digest(convert_to('test-invite-token', 'UTF8'), 'sha256'),
-  'viewer',
-  '10000000-0000-0000-0000-000000000001',
-  now() + interval '7 days'
+  (
+    select token
+    from public.accounting_ledger_invite_links
+    where ledger_id = '20000000-0000-0000-0000-000000000001'
+  ),
+  repeat('a', 64),
+  'Owner can read and reset the reusable invite link'
 );
 
 set local role authenticated;
@@ -136,14 +114,20 @@ select is(
   'Outsider cannot view the ledger'
 );
 
+select is(
+  (select count(*)::integer from public.accounting_ledger_invite_links),
+  0,
+  'Outsider cannot read the reusable invite token'
+);
+
 select lives_ok(
   $$
     select public.accept_accounting_ledger_invite(
-      'test-invite-token',
+      repeat('a', 64),
       'outsider@example.com'
     )
   $$,
-  'A signed-in user can accept a valid one-time invite'
+  'A signed-in user can accept the reusable invite'
 );
 
 select is(
@@ -153,9 +137,72 @@ select is(
     where ledger_id = '20000000-0000-0000-0000-000000000001'
       and user_id = '10000000-0000-0000-0000-000000000004'
   ),
-  'viewer',
-  'Accepting an invite creates the requested membership'
+  'editor',
+  'Every invited user becomes an editor'
 );
+
+select lives_ok(
+  $$
+    select public.accept_accounting_ledger_invite(
+      repeat('a', 64),
+      'outsider-renamed@example.com'
+    )
+  $$,
+  'Accepting the same invite again is idempotent'
+);
+
+select is(
+  (
+    select count(*)::integer
+    from public.accounting_ledger_members
+    where ledger_id = '20000000-0000-0000-0000-000000000001'
+      and user_id = '10000000-0000-0000-0000-000000000004'
+  ),
+  1,
+  'Repeated acceptance does not duplicate membership'
+);
+
+set local role authenticated;
+select set_config(
+  'request.jwt.claims',
+  '{"sub":"10000000-0000-0000-0000-000000000003","role":"authenticated"}',
+  true
+);
+
+select lives_ok(
+  $$
+    select public.accept_accounting_ledger_invite(
+      repeat('a', 64),
+      'second-editor@example.com'
+    )
+  $$,
+  'The same invite link can add multiple users'
+);
+
+reset role;
+
+select is(
+  (
+    select count(*)::integer
+    from public.accounting_ledger_members
+    where ledger_id = '20000000-0000-0000-0000-000000000001'
+  ),
+  2,
+  'Reusable invite creates one membership per user'
+);
+
+set local role authenticated;
+select set_config(
+  'request.jwt.claims',
+  '{"sub":"10000000-0000-0000-0000-000000000001","role":"authenticated"}',
+  true
+);
+
+update public.accounting_ledger_invite_links
+set
+  token = repeat('b', 64),
+  created_by = '10000000-0000-0000-0000-000000000001'
+where ledger_id = '20000000-0000-0000-0000-000000000001';
 
 set local role authenticated;
 select set_config(
@@ -164,22 +211,32 @@ select set_config(
   true
 );
 
-select is(
-  (select count(*)::integer from public.accounting_ledgers),
-  1,
-  'Editor can view the ledger'
+select throws_ok(
+  $$
+    select public.accept_accounting_ledger_invite(
+      repeat('a', 64),
+      'editor@example.com'
+    )
+  $$,
+  '22023',
+  'INVITE_INVALID',
+  'Resetting the link invalidates the previous token'
 );
 
-insert into public.accounting_ledger_quick_defaults (user_id, ledger_id)
-values (
-  '10000000-0000-0000-0000-000000000002',
-  '20000000-0000-0000-0000-000000000001'
+select lives_ok(
+  $$
+    select public.accept_accounting_ledger_invite(
+      repeat('b', 64),
+      'editor@example.com'
+    )
+  $$,
+  'The replacement invite token remains reusable'
 );
 
 select is(
-  (select count(*)::integer from public.accounting_ledger_quick_defaults),
-  1,
-  'Editor can select a quick default ledger'
+  (select count(*)::integer from public.accounting_ledger_invite_links),
+  0,
+  'Editors cannot read the reusable invite token'
 );
 
 select lives_ok(
@@ -190,11 +247,11 @@ select lives_ok(
       'food',
       '午餐',
       current_date,
-      true,
-      '{}'::uuid[]
+      false,
+      array['20000000-0000-0000-0000-000000000001'::uuid]
     )
   $$,
-  'Editor can atomically create a transaction in a writable default ledger'
+  'Editor can create their own transaction in the shared ledger'
 );
 
 reset role;
@@ -206,54 +263,77 @@ select is(
     where ledger_id = '20000000-0000-0000-0000-000000000001'
   ),
   1,
-  'Atomic create adds exactly one ledger relation'
+  'Creating a transaction adds one ledger relation'
 );
 
 set local role authenticated;
 select set_config(
   'request.jwt.claims',
-  '{"sub":"10000000-0000-0000-0000-000000000003","role":"authenticated"}',
+  '{"sub":"10000000-0000-0000-0000-000000000001","role":"authenticated"}',
   true
 );
 
+update public.accounting_transactions
+set note = 'owner should not edit this'
+where user_id = '10000000-0000-0000-0000-000000000002';
+
 select is(
-  (select count(*)::integer from public.accounting_transactions),
-  1,
-  'Viewer can read a transaction shared through the ledger'
+  (
+    select note
+    from public.accounting_transactions
+    where user_id = '10000000-0000-0000-0000-000000000002'
+  ),
+  '午餐',
+  'Ledger owner cannot edit another user transaction'
 );
 
-select throws_ok(
-  $$
-    select public.create_accounting_transaction_with_ledgers(
-      'expense',
-      500,
-      'food',
-      '只读写入',
-      current_date,
-      false,
-      array['20000000-0000-0000-0000-000000000001'::uuid]
-    )
-  $$,
-  '42501',
-  'LEDGER_FORBIDDEN',
-  'Viewer cannot add a transaction to the ledger'
-);
-
-reset role;
-
-update public.accounting_ledger_members
-set role = 'viewer'
-where ledger_id = '20000000-0000-0000-0000-000000000001'
-  and user_id = '10000000-0000-0000-0000-000000000002';
+delete from public.accounting_transactions
+where user_id = '10000000-0000-0000-0000-000000000002';
 
 select is(
   (
     select count(*)::integer
-    from public.accounting_ledger_quick_defaults
+    from public.accounting_transactions
     where user_id = '10000000-0000-0000-0000-000000000002'
   ),
-  0,
-  'Changing an editor to viewer removes the quick default'
+  1,
+  'Ledger owner cannot delete another user transaction'
+);
+
+set local role authenticated;
+select set_config(
+  'request.jwt.claims',
+  '{"sub":"10000000-0000-0000-0000-000000000002","role":"authenticated"}',
+  true
+);
+
+select lives_ok(
+  $$
+    select public.update_accounting_transaction_with_ledgers(
+      (
+        select id
+        from public.accounting_transactions
+        where user_id = '10000000-0000-0000-0000-000000000002'
+      ),
+      'expense',
+      1800,
+      'food',
+      '晚餐',
+      current_date,
+      array['20000000-0000-0000-0000-000000000001'::uuid]
+    )
+  $$,
+  'Transaction owner can atomically edit fields and ledger assignments'
+);
+
+select is(
+  (
+    select note
+    from public.accounting_transactions
+    where user_id = '10000000-0000-0000-0000-000000000002'
+  ),
+  '晚餐',
+  'Atomic edit updates the original transaction'
 );
 
 delete from public.accounting_transaction_ledgers
@@ -265,19 +345,13 @@ select is(
   'Removing a ledger relation preserves the original transaction'
 );
 
-delete from public.accounting_ledgers
-where id = '20000000-0000-0000-0000-000000000001';
+delete from public.accounting_transactions
+where user_id = '10000000-0000-0000-0000-000000000002';
 
 select is(
   (select count(*)::integer from public.accounting_transactions),
-  1,
-  'Deleting a ledger preserves the original transaction'
-);
-
-select is(
-  (select count(*)::integer from public.accounting_ledger_members),
   0,
-  'Deleting a ledger cascades its membership rows'
+  'Deleting an owned original transaction removes it completely'
 );
 
 select * from finish();

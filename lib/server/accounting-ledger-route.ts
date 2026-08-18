@@ -1,4 +1,3 @@
-import type { AccountingLedgerMemberRole } from "@/types/accounting-ledgers"
 import { badRequest, fail, forbidden, notFound } from "@/lib/response"
 import { AccountingLedgerError } from "@/lib/server/accounting-ledger-error"
 
@@ -27,10 +26,6 @@ export function readLedgerIds(value: unknown) {
     return null
   }
   return ledgerIds as string[]
-}
-
-export function readMemberRole(value: unknown): AccountingLedgerMemberRole | null {
-  return value === "editor" || value === "viewer" ? value : null
 }
 
 export function accountingLedgerRouteError(error: unknown): Response {

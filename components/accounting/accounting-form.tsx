@@ -2,7 +2,7 @@
 
 import { useState } from "react"
 import { zodResolver } from "@hookform/resolvers/zod"
-import { format } from "date-fns"
+import { format, parseISO } from "date-fns"
 import { CheckIcon, ChevronDown, LibraryBig } from "lucide-react"
 import { Controller, useForm, useWatch } from "react-hook-form"
 import useSWR from "swr"
@@ -24,7 +24,11 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { ACCOUNTING_CATEGORIES, ACCOUNTING_CATEGORY_CODES } from "@/lib/constants/accounting"
 import { fetcher, RequestError } from "@/lib/request"
 import { cn } from "@/lib/utils"
-import type { AccountingType, CreateAccountingTransactionRequest } from "@/types/accounting"
+import type {
+  AccountingTransaction,
+  AccountingType,
+  CreateAccountingTransactionRequest,
+} from "@/types/accounting"
 import type { AccountingLedgerOption } from "@/types/accounting-ledgers"
 
 const accountingFormSchema = z
@@ -55,6 +59,7 @@ type AccountingFormValues = z.infer<typeof accountingFormSchema>
 
 type AccountingFormProps = {
   initialLedgerIds: string[]
+  transaction: AccountingTransaction | null
   onSubmit: (input: CreateAccountingTransactionRequest) => Promise<void>
   onSuccess?: () => void
 }
@@ -67,7 +72,12 @@ function isAccountingType(value: unknown): value is AccountingType {
   return value === "expense" || value === "income"
 }
 
-export function AccountingForm({ initialLedgerIds, onSubmit, onSuccess }: AccountingFormProps) {
+export function AccountingForm({
+  initialLedgerIds,
+  transaction,
+  onSubmit,
+  onSuccess,
+}: AccountingFormProps) {
   const { data: ledgerOptions, isLoading: ledgerOptionsLoading } = useSWR<AccountingLedgerOption[]>(
     "/api/accounting/ledgers/options",
     fetcher.get
@@ -77,11 +87,11 @@ export function AccountingForm({ initialLedgerIds, onSubmit, onSuccess }: Accoun
   const form = useForm<AccountingFormValues>({
     resolver: zodResolver(accountingFormSchema),
     defaultValues: {
-      type: "expense",
-      amount: "",
-      category: ACCOUNTING_CATEGORIES.expense[0].code,
-      occurredOn: createDefaultOccurredOn(),
-      note: "",
+      type: transaction?.type ?? "expense",
+      amount: transaction ? (transaction.amountCents / 100).toFixed(2) : "",
+      category: transaction?.category ?? ACCOUNTING_CATEGORIES.expense[0].code,
+      occurredOn: transaction ? parseISO(transaction.occurredOn) : createDefaultOccurredOn(),
+      note: transaction?.note ?? "",
     },
   })
 
@@ -345,7 +355,7 @@ export function AccountingForm({ initialLedgerIds, onSubmit, onSuccess }: Accoun
           ) : (
             <CheckIcon data-icon="inline-start" />
           )}
-          {form.formState.isSubmitting ? "保存中" : "保存"}
+          {form.formState.isSubmitting ? "保存中" : transaction ? "保存修改" : "保存"}
         </Button>
       </FieldGroup>
     </form>

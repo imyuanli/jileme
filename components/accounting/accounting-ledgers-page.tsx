@@ -37,9 +37,8 @@ const money = new Intl.NumberFormat("zh-CN", {
 })
 
 const roleLabels: Record<AccountingLedgerRole, string> = {
-  owner: "所有者",
-  editor: "可记账",
-  viewer: "只读",
+  owner: "创建人",
+  editor: "共同编辑者",
 }
 
 export function AccountingLedgersPage() {

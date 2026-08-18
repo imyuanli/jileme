@@ -2,7 +2,7 @@
 
 import { useState } from "react"
 import { useRouter } from "next/navigation"
-import { Copy, Link2, LogOut, Settings2, Trash2, UserRound, Users } from "lucide-react"
+import { Copy, Link2, RotateCcw, Settings2, Trash2, UserRound, Users } from "lucide-react"
 import useSWR, { mutate as mutateCache } from "swr"
 import useSWRMutation from "swr/mutation"
 
@@ -18,33 +18,37 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
+import { Avatar, AvatarFallback } from "@/components/ui/avatar"
+import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { Field, FieldLabel } from "@/components/ui/field"
-import { Input } from "@/components/ui/input"
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select"
+  Card,
+  CardAction,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card"
+import { Field, FieldError, FieldLabel } from "@/components/ui/field"
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupButton,
+  InputGroupInput,
+} from "@/components/ui/input-group"
+import { Separator } from "@/components/ui/separator"
 import { Skeleton } from "@/components/ui/skeleton"
+import { Spinner } from "@/components/ui/spinner"
 import { fetcher, RequestError } from "@/lib/request"
 import type {
   AccountingLedgerMember,
-  AccountingLedgerMemberRole,
   AccountingLedgerSettingsData,
-  CreateLedgerInviteRequest,
-  CreateLedgerInviteResponse,
   DeleteLedgerRequest,
   DeleteLedgerResponse,
   RemoveLedgerMemberRequest,
   RemoveLedgerMemberResponse,
-  RevokeLedgerInviteRequest,
-  RevokeLedgerInviteResponse,
-  UpdateLedgerMemberRequest,
-  UpdateLedgerMemberResponse,
+  ResetLedgerInviteRequest,
+  ResetLedgerInviteResponse,
   UpdateLedgerRequest,
   UpdateLedgerResponse,
 } from "@/types/accounting-ledgers"
@@ -57,15 +61,13 @@ export function AccountingLedgerSettings({ ledgerId }: { ledgerId: string }) {
   )
   const [nameDraft, setNameDraft] = useState<string | null>(null)
   const [nameMessage, setNameMessage] = useState("")
-  const [inviteRole, setInviteRole] = useState<AccountingLedgerMemberRole>("editor")
-  const [inviteUrl, setInviteUrl] = useState("")
   const [inviteMessage, setInviteMessage] = useState("")
   const [memberToRemove, setMemberToRemove] = useState<AccountingLedgerMember | null>(null)
   const [memberMessage, setMemberMessage] = useState("")
-  const [updatingMemberId, setUpdatingMemberId] = useState<string | null>(null)
-  const [revokingInviteId, setRevokingInviteId] = useState<string | null>(null)
+  const [resetOpen, setResetOpen] = useState(false)
   const [deleteOpen, setDeleteOpen] = useState(false)
   const [deleteMessage, setDeleteMessage] = useState("")
+
   const { trigger: renameLedger, isMutating: isRenaming } = useSWRMutation<
     UpdateLedgerResponse,
     RequestError,
@@ -91,6 +93,45 @@ export function AccountingLedgerSettings({ ledgerId }: { ledgerId: string }) {
       ])
     },
     onError: (renameError) => setNameMessage(renameError.message),
+  })
+  const { trigger: removeMember, isMutating: isRemovingMember } = useSWRMutation<
+    RemoveLedgerMemberResponse,
+    RequestError,
+    string,
+    RemoveLedgerMemberRequest
+  >("/api/accounting/ledgers/members/remove", fetcher.post, {
+    throwOnError: false,
+    onSuccess: async () => {
+      await Promise.all([
+        mutate(),
+        mutateCache(
+          (key) => typeof key === "string" && key.startsWith("/api/accounting/ledgers/list?")
+        ),
+        mutateCache(
+          (key) => typeof key === "string" && key.startsWith("/api/accounting/ledgers/detail?")
+        ),
+        mutateCache("/api/accounting/ledgers/options"),
+      ])
+      setMemberToRemove(null)
+    },
+    onError: (removeError) => setMemberMessage(removeError.message),
+  })
+  const { trigger: resetInvite, isMutating: isResettingInvite } = useSWRMutation<
+    ResetLedgerInviteResponse,
+    RequestError,
+    string,
+    ResetLedgerInviteRequest
+  >("/api/accounting/ledgers/invites/reset", fetcher.post, {
+    throwOnError: false,
+    onSuccess: async () => {
+      await mutate()
+      setInviteMessage("新链接已生效，旧链接已失效")
+      setResetOpen(false)
+    },
+    onError: (resetError) => {
+      setInviteMessage(resetError.message)
+      setResetOpen(false)
+    },
   })
   const { trigger: deleteLedger, isMutating: isDeleting } = useSWRMutation<
     DeleteLedgerResponse,
@@ -123,86 +164,7 @@ export function AccountingLedgerSettings({ ledgerId }: { ledgerId: string }) {
     },
     onError: (deleteError) => setDeleteMessage(deleteError.message),
   })
-  const { trigger: updateMember, isMutating: isUpdatingMember } = useSWRMutation<
-    UpdateLedgerMemberResponse,
-    RequestError,
-    string,
-    UpdateLedgerMemberRequest
-  >("/api/accounting/ledgers/members/update", fetcher.post, {
-    throwOnError: false,
-    onSuccess: async () => {
-      await mutate()
-      setUpdatingMemberId(null)
-    },
-    onError: (memberError) => {
-      setMemberMessage(memberError.message)
-      setUpdatingMemberId(null)
-    },
-  })
-  const { trigger: removeMember, isMutating: isRemovingMember } = useSWRMutation<
-    RemoveLedgerMemberResponse,
-    RequestError,
-    string,
-    RemoveLedgerMemberRequest
-  >("/api/accounting/ledgers/members/remove", fetcher.post, {
-    throwOnError: false,
-    onSuccess: async () => {
-      if (memberToRemove?.isCurrentUser) {
-        await Promise.all([
-          mutateCache(
-            (key) => typeof key === "string" && key.startsWith("/api/accounting/ledgers/list?")
-          ),
-          mutateCache("/api/accounting/ledgers/options"),
-        ])
-        router.replace("/accounting/ledgers")
-        return
-      }
-      await Promise.all([
-        mutate(),
-        mutateCache(
-          (key) => typeof key === "string" && key.startsWith("/api/accounting/ledgers/list?")
-        ),
-        mutateCache(
-          (key) => typeof key === "string" && key.startsWith("/api/accounting/ledgers/detail?")
-        ),
-        mutateCache("/api/accounting/ledgers/options"),
-      ])
-      setMemberToRemove(null)
-    },
-    onError: (memberError) => setMemberMessage(memberError.message),
-  })
-  const { trigger: createInvite, isMutating: isCreatingInvite } = useSWRMutation<
-    CreateLedgerInviteResponse,
-    RequestError,
-    string,
-    CreateLedgerInviteRequest
-  >("/api/accounting/ledgers/invites/create", fetcher.post, {
-    throwOnError: false,
-    onSuccess: async (result) => {
-      setInviteUrl(`${window.location.origin}${result.invitePath}`)
-      setInviteMessage("邀请链接已生成，7 天内可使用一次")
-      await mutate()
-    },
-    onError: (inviteError) => setInviteMessage(inviteError.message),
-  })
-  const { trigger: revokeInvite, isMutating: isRevokingInvite } = useSWRMutation<
-    RevokeLedgerInviteResponse,
-    RequestError,
-    string,
-    RevokeLedgerInviteRequest
-  >("/api/accounting/ledgers/invites/revoke", fetcher.post, {
-    throwOnError: false,
-    onSuccess: async () => {
-      await mutate()
-      setRevokingInviteId(null)
-    },
-    onError: (inviteError) => {
-      setInviteMessage(inviteError.message)
-      setRevokingInviteId(null)
-    },
-  })
 
-  const isOwner = data?.ledger.role === "owner"
   async function handleRename() {
     const nextName = (nameDraft ?? data?.ledger.name ?? "").trim()
     if (!nextName || nextName.length > 40) {
@@ -213,9 +175,15 @@ export function AccountingLedgerSettings({ ledgerId }: { ledgerId: string }) {
     await renameLedger({ ledgerId, name: nextName })
   }
 
-  async function handleCreateInvite() {
-    setInviteMessage("")
-    await createInvite({ ledgerId, role: inviteRole })
+  async function handleCopyInvite() {
+    if (!data) return
+    const inviteUrl = new URL(data.invitePath, window.location.origin).toString()
+    try {
+      await navigator.clipboard.writeText(inviteUrl)
+      setInviteMessage("邀请链接已复制")
+    } catch {
+      setInviteMessage("复制失败，请长按链接手动复制")
+    }
   }
 
   async function handleRemoveMember() {
@@ -224,25 +192,31 @@ export function AccountingLedgerSettings({ ledgerId }: { ledgerId: string }) {
     await removeMember({ ledgerId, userId: memberToRemove.userId })
   }
 
+  async function handleResetInvite() {
+    setInviteMessage("")
+    await resetInvite({ ledgerId })
+  }
+
   async function handleDelete() {
     setDeleteMessage("")
     await deleteLedger({ ledgerId })
   }
 
-  if (isLoading)
+  if (isLoading) {
     return (
       <div className="min-h-full">
         <AppHeader title="账本设置" backLabel="返回账本" />
         <div className="p-4 sm:p-6 lg:p-8">
-          <div className="mx-auto grid w-full max-w-3xl gap-4">
-            <Skeleton className="h-20" />
-            <Skeleton className="h-52" />
-            <Skeleton className="h-52" />
+          <div className="mx-auto grid w-full max-w-5xl gap-5 lg:grid-cols-2">
+            <Skeleton className="h-96" />
+            <Skeleton className="h-96" />
           </div>
         </div>
       </div>
     )
-  if (error || !data)
+  }
+
+  if (error || !data) {
     return (
       <div className="min-h-full">
         <AppHeader title="账本设置" backLabel="返回账本" />
@@ -253,279 +227,246 @@ export function AccountingLedgerSettings({ ledgerId }: { ledgerId: string }) {
         </div>
       </div>
     )
+  }
+
+  const inviteUrl =
+    typeof window === "undefined"
+      ? data.invitePath
+      : new URL(data.invitePath, window.location.origin).toString()
 
   return (
     <div className="min-h-full">
       <AppHeader title="账本设置" backLabel="返回账本" />
 
-      <div className="mx-auto flex w-full max-w-3xl flex-col gap-5 p-4 sm:p-6 lg:p-8">
-        <Card>
+      <div className="mx-auto grid w-full max-w-5xl gap-5 p-4 sm:p-6 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] lg:items-start lg:p-8">
+        <Card className="border-2 border-foreground shadow-[4px_4px_0_var(--foreground)]">
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
-              <Settings2 className="size-4" />
-              基本信息
+              <Settings2 />
+              账本信息
             </CardTitle>
+            <CardDescription>名称、预算和账本本身的管理都集中在这里。</CardDescription>
           </CardHeader>
-          <CardContent>
+          <CardContent className="flex flex-col gap-5">
             <Field>
               <FieldLabel htmlFor="settings-ledger-name">账本名称</FieldLabel>
-              <div className="flex gap-2">
-                <Input
+              <InputGroup>
+                <InputGroupInput
                   id="settings-ledger-name"
                   value={nameDraft ?? data.ledger.name}
                   onChange={(event) => setNameDraft(event.target.value)}
                   maxLength={40}
-                  disabled={!isOwner || isRenaming}
+                  disabled={isRenaming}
                 />
-                <Button type="button" onClick={handleRename} disabled={!isOwner || isRenaming}>
-                  {isRenaming ? "保存中" : "保存"}
-                </Button>
-              </div>
-              {!isOwner ? (
-                <p className="text-xs text-muted-foreground">只有所有者可以修改名称。</p>
-              ) : null}
+                <InputGroupAddon align="inline-end">
+                  <InputGroupButton onClick={handleRename} disabled={isRenaming}>
+                    {isRenaming ? <Spinner data-icon="inline-start" /> : null}
+                    {isRenaming ? "保存中" : "保存"}
+                  </InputGroupButton>
+                </InputGroupAddon>
+              </InputGroup>
               {nameMessage ? <p className="text-xs text-muted-foreground">{nameMessage}</p> : null}
             </Field>
-          </CardContent>
-        </Card>
 
-        <Card>
-          <CardHeader>
-            <CardTitle>预算</CardTitle>
-          </CardHeader>
-          <CardContent>
-            {isOwner ? (
-              <AccountingBudget budget={data.budget} ledgerId={ledgerId} onChanged={mutate} />
-            ) : (
-              <p className="text-sm text-muted-foreground">
-                预算由账本所有者管理。当前
-                {data.budget
-                  ? `额度为 ¥${(data.budget.amountCents / 100).toFixed(2)}`
-                  : "未设置预算"}
-                。
-              </p>
-            )}
-          </CardContent>
-        </Card>
+            <Separator />
 
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <Users className="size-4" />
-              成员
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="divide-y divide-border rounded-md border border-border">
-              {data.members.map((member) => (
-                <div key={member.userId} className="flex items-center gap-3 p-3">
-                  <span className="flex size-9 items-center justify-center rounded-full bg-muted">
-                    <UserRound className="size-4" />
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate font-medium">
-                      {member.displayName}
-                      {member.isCurrentUser ? "（我）" : ""}
-                    </p>
-                    <p className="text-xs text-muted-foreground">
-                      {member.role === "owner"
-                        ? "所有者"
-                        : member.role === "editor"
-                          ? "可记账成员"
-                          : "只读成员"}
-                    </p>
-                  </div>
-                  {isOwner && member.role !== "owner" ? (
-                    <Select
-                      value={member.role}
-                      disabled={isUpdatingMember}
-                      onValueChange={(value) => {
-                        if (value === "editor" || value === "viewer") {
-                          setUpdatingMemberId(member.userId)
-                          setMemberMessage("")
-                          void updateMember({ ledgerId, userId: member.userId, role: value })
-                        }
-                      }}
-                    >
-                      <SelectTrigger size="sm">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="editor">可记账</SelectItem>
-                        <SelectItem value="viewer">只读</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  ) : null}
-                  {isUpdatingMember && updatingMemberId === member.userId ? (
-                    <span className="text-xs text-muted-foreground">保存中</span>
-                  ) : null}
-                  {(isOwner && member.role !== "owner") ||
-                  (member.isCurrentUser && member.role !== "owner") ? (
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon-sm"
-                      onClick={() => setMemberToRemove(member)}
-                      aria-label={member.isCurrentUser ? "退出账本" : "移除成员"}
-                    >
-                      {member.isCurrentUser ? <LogOut /> : <Trash2 />}
-                    </Button>
-                  ) : null}
-                </div>
-              ))}
-            </div>
-            {memberMessage ? <p className="text-sm text-destructive">{memberMessage}</p> : null}
-          </CardContent>
-        </Card>
-
-        {isOwner ? (
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <Link2 className="size-4" />
-                邀请成员
-              </CardTitle>
-              <p className="text-sm text-muted-foreground">链接 7 天有效且只能使用一次。</p>
-            </CardHeader>
-            <CardContent>
-              <div className="flex gap-2">
-                <Select
-                  value={inviteRole}
-                  onValueChange={(value) => {
-                    if (value === "editor" || value === "viewer") setInviteRole(value)
-                  }}
-                >
-                  <SelectTrigger>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="editor">可以共同记账</SelectItem>
-                    <SelectItem value="viewer">只能查看</SelectItem>
-                  </SelectContent>
-                </Select>
-                <Button type="button" onClick={handleCreateInvite} disabled={isCreatingInvite}>
-                  {isCreatingInvite ? "生成中" : "生成邀请链接"}
-                </Button>
+            <section aria-labelledby="ledger-budget-title">
+              <div className="mb-3">
+                <h2 id="ledger-budget-title" className="font-medium">
+                  共享预算
+                </h2>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  所有成员看到同一份预算进度，只有创建人可以调整。
+                </p>
               </div>
-              {inviteUrl ? (
-                <div className="flex gap-2">
-                  <Input value={inviteUrl} readOnly aria-label="邀请链接" />
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="icon"
-                    onClick={() => void navigator.clipboard.writeText(inviteUrl)}
-                    aria-label="复制邀请链接"
-                  >
-                    <Copy />
-                  </Button>
-                </div>
-              ) : null}
-              {inviteMessage ? (
-                <p className="text-xs text-muted-foreground">{inviteMessage}</p>
-              ) : null}
-              {data.invites.length ? (
-                <div className="divide-y divide-border rounded-md border border-border">
-                  {data.invites.slice(0, 5).map((invite) => {
-                    const active =
-                      !invite.acceptedAt &&
-                      !invite.revokedAt &&
-                      new Date(invite.expiresAt) > new Date()
-                    return (
-                      <div key={invite.id} className="flex items-center gap-3 p-3 text-sm">
-                        <span className="flex-1">
-                          {invite.role === "editor" ? "可记账" : "只读"}邀请 ·{" "}
-                          {active
-                            ? "等待使用"
-                            : invite.acceptedAt
-                              ? "已使用"
-                              : invite.revokedAt
-                                ? "已撤销"
-                                : "已过期"}
-                        </span>
-                        {active ? (
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => {
-                              setRevokingInviteId(invite.id)
-                              setInviteMessage("")
-                              void revokeInvite({ ledgerId, inviteId: invite.id })
-                            }}
-                            disabled={isRevokingInvite}
-                          >
-                            {isRevokingInvite && revokingInviteId === invite.id ? "撤销中" : "撤销"}
-                          </Button>
-                        ) : null}
-                      </div>
-                    )
-                  })}
-                </div>
-              ) : null}
-            </CardContent>
-          </Card>
-        ) : null}
+              <AccountingBudget budget={data.budget} ledgerId={ledgerId} onChanged={mutate} />
+            </section>
 
-        {isOwner ? (
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-destructive">危险操作</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <p className="text-sm text-muted-foreground">
-                删除账本只会删除成员关系和账本归属，不会删除任何人的原始账单。
+            <Separator />
+
+            <section aria-labelledby="ledger-danger-title">
+              <h2 id="ledger-danger-title" className="font-medium text-destructive">
+                危险操作
+              </h2>
+              <p className="mt-1 text-xs text-muted-foreground">
+                删除账本会清除成员和归属关系，但不会删除任何人的原始账单。
               </p>
-              <Button type="button" variant="destructive" onClick={() => setDeleteOpen(true)}>
-                <Trash2 />
+              <Button
+                type="button"
+                variant="destructive"
+                className="mt-3"
+                onClick={() => setDeleteOpen(true)}
+              >
+                <Trash2 data-icon="inline-start" />
                 删除账本
               </Button>
-            </CardContent>
-          </Card>
-        ) : null}
+            </section>
+          </CardContent>
+        </Card>
 
-        <AlertDialog
-          open={Boolean(memberToRemove)}
-          onOpenChange={(open) => !open && setMemberToRemove(null)}
-        >
-          <AlertDialogContent>
-            <AlertDialogHeader>
-              <AlertDialogTitle>
-                {memberToRemove?.isCurrentUser ? "退出这个账本？" : "移除这位成员？"}
-              </AlertDialogTitle>
-              <AlertDialogDescription>
-                {memberToRemove?.isCurrentUser
-                  ? "退出后你将无法继续查看账本，共享关系不会删除你的原始账单。"
-                  : `移除 ${memberToRemove?.displayName ?? "成员"} 后，对方将无法继续访问这个账本。`}
-              </AlertDialogDescription>
-            </AlertDialogHeader>
-            <AlertDialogFooter>
-              <AlertDialogCancel>取消</AlertDialogCancel>
-              <AlertDialogAction onClick={handleRemoveMember} disabled={isRemovingMember}>
-                {isRemovingMember ? "处理中" : "确认"}
-              </AlertDialogAction>
-            </AlertDialogFooter>
-          </AlertDialogContent>
-        </AlertDialog>
+        <Card className="border-2 border-foreground shadow-[4px_4px_0_var(--foreground)]">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Users />
+              共同记账
+            </CardTitle>
+            <CardDescription>被邀请的人都是共同编辑者，可以管理自己记录的账单。</CardDescription>
+            <CardAction>
+              <Badge variant="outline">{data.members.length} 人</Badge>
+            </CardAction>
+          </CardHeader>
+          <CardContent className="flex flex-col gap-5">
+            <section aria-labelledby="invite-link-title">
+              <div className="mb-3 flex items-start gap-3">
+                <span className="flex size-9 shrink-0 items-center justify-center bg-primary/10 text-primary">
+                  <Link2 className="size-4" aria-hidden="true" />
+                </span>
+                <div className="min-w-0">
+                  <h2 id="invite-link-title" className="font-medium">
+                    一个长期邀请链接
+                  </h2>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    可重复邀请多人；重置后，旧链接会立即失效。
+                  </p>
+                </div>
+              </div>
+              <InputGroup>
+                <InputGroupInput value={inviteUrl} readOnly aria-label="邀请链接" />
+                <InputGroupAddon align="inline-end">
+                  <InputGroupButton
+                    size="icon-xs"
+                    onClick={handleCopyInvite}
+                    aria-label="复制邀请链接"
+                    title="复制邀请链接"
+                  >
+                    <Copy />
+                  </InputGroupButton>
+                </InputGroupAddon>
+              </InputGroup>
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+                <p className="text-xs text-muted-foreground">
+                  {inviteMessage || "链接不会因被使用而变化。"}
+                </p>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setResetOpen(true)}
+                >
+                  <RotateCcw data-icon="inline-start" />
+                  重置链接
+                </Button>
+              </div>
+            </section>
 
-        <AlertDialog open={deleteOpen} onOpenChange={setDeleteOpen}>
-          <AlertDialogContent>
-            <AlertDialogHeader>
-              <AlertDialogTitle>删除“{data.ledger.name}”？</AlertDialogTitle>
-              <AlertDialogDescription>
-                账本、成员和归属关系会被删除，但所有原始账单都会保留。此操作无法撤销。
-              </AlertDialogDescription>
-              {deleteMessage ? <p className="text-sm text-destructive">{deleteMessage}</p> : null}
-            </AlertDialogHeader>
-            <AlertDialogFooter>
-              <AlertDialogCancel>取消</AlertDialogCancel>
-              <AlertDialogAction variant="destructive" onClick={handleDelete} disabled={isDeleting}>
-                {isDeleting ? "删除中" : "确认删除"}
-              </AlertDialogAction>
-            </AlertDialogFooter>
-          </AlertDialogContent>
-        </AlertDialog>
+            <Separator />
+
+            <section aria-labelledby="ledger-members-title">
+              <div className="mb-3 flex items-center justify-between gap-3">
+                <div>
+                  <h2 id="ledger-members-title" className="font-medium">
+                    账本成员
+                  </h2>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    共同编辑者不能进入设置，也不能管理其他成员。
+                  </p>
+                </div>
+              </div>
+              <div className="flex flex-col divide-y divide-border border border-border">
+                {data.members.map((member) => (
+                  <div key={member.userId} className="flex min-w-0 items-center gap-3 p-3">
+                    <Avatar className="size-9">
+                      <AvatarFallback>
+                        <UserRound aria-hidden="true" />
+                      </AvatarFallback>
+                    </Avatar>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate font-medium">
+                        {member.displayName}
+                        {member.isCurrentUser ? "（我）" : ""}
+                      </p>
+                      <p className="text-xs text-muted-foreground">
+                        {member.role === "owner" ? "创建人" : "共同编辑者"}
+                      </p>
+                    </div>
+                    {member.role === "owner" ? (
+                      <Badge>创建人</Badge>
+                    ) : (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon-sm"
+                        onClick={() => setMemberToRemove(member)}
+                        aria-label={`移除 ${member.displayName}`}
+                        title="移除成员"
+                      >
+                        <Trash2 />
+                      </Button>
+                    )}
+                  </div>
+                ))}
+              </div>
+              {memberMessage ? <FieldError className="mt-3">{memberMessage}</FieldError> : null}
+            </section>
+          </CardContent>
+        </Card>
       </div>
+
+      <AlertDialog
+        open={Boolean(memberToRemove)}
+        onOpenChange={(open) => !open && setMemberToRemove(null)}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>移除这位共同编辑者？</AlertDialogTitle>
+            <AlertDialogDescription>
+              移除 {memberToRemove?.displayName ?? "该成员"} 后，对方将无法继续访问这个账本。
+              对方创建的原始账单不会被删除。
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>取消</AlertDialogCancel>
+            <AlertDialogAction onClick={handleRemoveMember} disabled={isRemovingMember}>
+              {isRemovingMember ? "移除中" : "确认移除"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog open={resetOpen} onOpenChange={setResetOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>重置邀请链接？</AlertDialogTitle>
+            <AlertDialogDescription>
+              新链接会立即生成，已经发出的旧链接将无法继续加入账本。现有成员不受影响。
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>取消</AlertDialogCancel>
+            <AlertDialogAction onClick={handleResetInvite} disabled={isResettingInvite}>
+              {isResettingInvite ? "重置中" : "确认重置"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog open={deleteOpen} onOpenChange={setDeleteOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>删除“{data.ledger.name}”？</AlertDialogTitle>
+            <AlertDialogDescription>
+              账本、成员和归属关系会被删除，但所有原始账单都会保留。此操作无法撤销。
+            </AlertDialogDescription>
+            {deleteMessage ? <p className="text-sm text-destructive">{deleteMessage}</p> : null}
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>取消</AlertDialogCancel>
+            <AlertDialogAction variant="destructive" onClick={handleDelete} disabled={isDeleting}>
+              {isDeleting ? "删除中" : "确认删除"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   )
 }

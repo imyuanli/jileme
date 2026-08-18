@@ -14,7 +14,7 @@ import {
 } from "lucide-react"
 import { AccountingBudget } from "@/components/accounting/accounting-budget"
 import { useAccountingEntry } from "@/components/accounting/accounting-entry-provider"
-import { AccountingTransactionLedgers } from "@/components/accounting/accounting-transaction-ledgers"
+import { AccountingTransactionActions } from "@/components/accounting/accounting-transaction-actions"
 import { Button } from "@/components/ui/button"
 import { Empty, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -295,7 +295,7 @@ export function AccountingDashboard() {
                                   {income ? "+" : "-"}
                                   {money.format(transaction.amountCents / 100)}
                                 </div>
-                                <AccountingTransactionLedgers transaction={transaction} />
+                                <AccountingTransactionActions transaction={transaction} />
                               </article>
                             )
                           })}

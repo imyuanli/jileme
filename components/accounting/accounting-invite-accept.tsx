@@ -52,7 +52,7 @@ export function AccountingInviteAccept({ token, signedIn }: { token: string; sig
         </span>
         <CardTitle className="text-xl">有人邀请你共同记账</CardTitle>
         <CardDescription>
-          加入后，你会按邀请权限查看或记录这个账本。个人明细与其他账本不会共享。
+          加入后，你可以查看账本，并管理自己记录的账单。别人的账单只能查看。
         </CardDescription>
       </CardHeader>
       <CardContent>
@@ -83,7 +83,7 @@ export function AccountingInviteAccept({ token, signedIn }: { token: string; sig
           </Button>
         )}
         <p className="text-center text-xs text-muted-foreground">
-          邀请链接 7 天内有效，且只能使用一次。
+          同一个链接可以邀请多位成员；重复打开不会重复加入。
         </p>
       </CardContent>
     </Card>

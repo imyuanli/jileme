@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react"
 import Link from "next/link"
+import { useRouter } from "next/navigation"
 import { addMonths, format, parseISO, subMonths } from "date-fns"
 import { zhCN } from "date-fns/locale"
 import useSWR, { mutate as mutateCache } from "swr"
@@ -10,14 +11,15 @@ import {
   ChevronLeft,
   ChevronRight,
   CircleDollarSign,
+  LogOut,
   Plus,
   Settings2,
-  Trash2,
   Users,
 } from "lucide-react"
 
 import { AppHeader } from "@/components/app/app-header"
 import { useAccountingEntry } from "@/components/accounting/accounting-entry-provider"
+import { AccountingTransactionActions } from "@/components/accounting/accounting-transaction-actions"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -37,6 +39,8 @@ import { fetcher, RequestError } from "@/lib/request"
 import type {
   AccountingLedgerDetail as AccountingLedgerDetailData,
   AccountingLedgerTransaction,
+  RemoveLedgerMemberRequest,
+  RemoveLedgerMemberResponse,
   RemoveLedgerTransactionRequest,
   RemoveLedgerTransactionResponse,
 } from "@/types/accounting-ledgers"
@@ -48,10 +52,13 @@ const money = new Intl.NumberFormat("zh-CN", {
 })
 
 export function AccountingLedgerDetail({ ledgerId }: { ledgerId: string }) {
+  const router = useRouter()
   const { openAccountingEntryForLedgers } = useAccountingEntry()
   const [monthDate, setMonthDate] = useState(() => new Date())
   const [removing, setRemoving] = useState<AccountingLedgerTransaction | null>(null)
   const [removeMessage, setRemoveMessage] = useState("")
+  const [exitOpen, setExitOpen] = useState(false)
+  const [exitMessage, setExitMessage] = useState("")
   const month = format(monthDate, "yyyy-MM")
   const { data, error, isLoading, mutate } = useSWR<AccountingLedgerDetailData>(
     `/api/accounting/ledgers/detail?ledgerId=${ledgerId}&month=${month}`,
@@ -80,6 +87,24 @@ export function AccountingLedgerDetail({ ledgerId }: { ledgerId: string }) {
       setRemoveMessage(removeError.message)
     },
   })
+  const { trigger: exitLedger, isMutating: isExiting } = useSWRMutation<
+    RemoveLedgerMemberResponse,
+    RequestError,
+    string,
+    RemoveLedgerMemberRequest
+  >("/api/accounting/ledgers/members/remove", fetcher.post, {
+    throwOnError: false,
+    onSuccess: async () => {
+      await Promise.all([
+        mutateCache(
+          (key) => typeof key === "string" && key.startsWith("/api/accounting/ledgers/list?")
+        ),
+        mutateCache("/api/accounting/ledgers/options"),
+      ])
+      router.replace("/accounting/ledgers")
+    },
+    onError: (exitError) => setExitMessage(exitError.message),
+  })
   const transactionGroups = useMemo(() => {
     const groups = new Map<string, AccountingLedgerTransaction[]>()
     for (const transaction of data?.transactions ?? []) {
@@ -94,6 +119,11 @@ export function AccountingLedgerDetail({ ledgerId }: { ledgerId: string }) {
     if (!removing) return
     setRemoveMessage("")
     await removeTransaction({ ledgerId, transactionId: removing.id })
+  }
+
+  async function handleExit() {
+    setExitMessage("")
+    await exitLedger({ ledgerId })
   }
 
   if (error) {
@@ -115,16 +145,18 @@ export function AccountingLedgerDetail({ ledgerId }: { ledgerId: string }) {
         title={data?.name ?? "账本"}
         backLabel="返回账本"
         action={
-          <Button
-            variant="ghost"
-            size="icon-lg"
-            className="size-11"
-            render={<Link href={`/accounting/ledgers/${ledgerId}/settings`} />}
-            aria-label="账本设置"
-            title="账本设置"
-          >
-            <Settings2 aria-hidden="true" />
-          </Button>
+          data?.role === "owner" ? (
+            <Button
+              variant="ghost"
+              size="icon-lg"
+              className="size-11"
+              render={<Link href={`/accounting/ledgers/${ledgerId}/settings`} />}
+              aria-label="账本设置"
+              title="账本设置"
+            >
+              <Settings2 aria-hidden="true" />
+            </Button>
+          ) : undefined
         }
       />
 
@@ -134,12 +166,18 @@ export function AccountingLedgerDetail({ ledgerId }: { ledgerId: string }) {
             <Users className="size-4" aria-hidden="true" />
             {data?.memberCount ?? 0} 位成员
           </p>
-          {data?.role !== "viewer" ? (
+          <div className="flex items-center gap-2">
+            {data?.role === "editor" ? (
+              <Button type="button" variant="outline" onClick={() => setExitOpen(true)}>
+                <LogOut data-icon="inline-start" />
+                退出账本
+              </Button>
+            ) : null}
             <Button type="button" onClick={() => openAccountingEntryForLedgers([ledgerId])}>
               <Plus />
               记一笔
             </Button>
-          ) : null}
+          </div>
         </section>
 
         <section className="rounded-xl bg-card p-5 shadow-xs ring-1 ring-foreground/10">
@@ -221,12 +259,10 @@ export function AccountingLedgerDetail({ ledgerId }: { ledgerId: string }) {
                 </EmptyMedia>
                 <EmptyTitle>这个月还没有账单</EmptyTitle>
               </EmptyHeader>
-              {data?.role !== "viewer" ? (
-                <Button type="button" onClick={() => openAccountingEntryForLedgers([ledgerId])}>
-                  <Plus />
-                  记下第一笔
-                </Button>
-              ) : null}
+              <Button type="button" onClick={() => openAccountingEntryForLedgers([ledgerId])}>
+                <Plus />
+                记下第一笔
+              </Button>
             </Empty>
           ) : (
             <div className="grid gap-5">
@@ -261,15 +297,10 @@ export function AccountingLedgerDetail({ ledgerId }: { ledgerId: string }) {
                             {money.format(transaction.amountCents / 100)}
                           </p>
                           {transaction.canRemoveFromLedger ? (
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="icon-sm"
-                              onClick={() => setRemoving(transaction)}
-                              aria-label="从账本移除"
-                            >
-                              <Trash2 />
-                            </Button>
+                            <AccountingTransactionActions
+                              transaction={transaction}
+                              onRemoveFromLedger={() => setRemoving(transaction)}
+                            />
                           ) : null}
                         </article>
                       )
@@ -294,6 +325,24 @@ export function AccountingLedgerDetail({ ledgerId }: { ledgerId: string }) {
               <AlertDialogCancel>取消</AlertDialogCancel>
               <AlertDialogAction onClick={handleRemove} disabled={isRemovingTransaction}>
                 {isRemovingTransaction ? "移除中" : "确认移除"}
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+
+        <AlertDialog open={exitOpen} onOpenChange={setExitOpen}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>退出“{data?.name}”？</AlertDialogTitle>
+              <AlertDialogDescription>
+                退出后你将无法继续查看这个账本；你创建的原始账单仍会保留。
+              </AlertDialogDescription>
+              {exitMessage ? <p className="text-sm text-destructive">{exitMessage}</p> : null}
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>取消</AlertDialogCancel>
+              <AlertDialogAction onClick={handleExit} disabled={isExiting}>
+                {isExiting ? "退出中" : "确认退出"}
               </AlertDialogAction>
             </AlertDialogFooter>
           </AlertDialogContent>
