@@ -16,25 +16,23 @@ export function AppHeader({ title, backLabel = "返回", action }: AppHeaderProp
   const router = useRouter()
 
   return (
-    <header className="sticky top-0 z-20 shrink-0 border-b border-border bg-background/95 backdrop-blur-xl">
-      <div className="grid min-h-14 w-full grid-cols-[minmax(2.75rem,1fr)_minmax(0,auto)_minmax(2.75rem,1fr)] items-center gap-2 px-4 sm:px-6 lg:px-8">
-        <div className="flex min-w-0 justify-start">
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-lg"
-            className="size-11"
-            onClick={() => router.back()}
-            aria-label={backLabel}
-            title={backLabel}
-          >
-            <ChevronLeft aria-hidden="true" />
-          </Button>
-        </div>
-        <h1 className="max-w-[min(52vw,30rem)] truncate text-center text-base font-semibold tracking-tight lg:text-lg">
+    <header className="sticky top-0 z-20 shrink-0 border-b border-border bg-background/95 backdrop-blur-xl lg:hidden">
+      <div className="grid h-14 w-full grid-cols-[1fr_auto_1fr] items-center gap-2 px-4">
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          className="justify-self-start"
+          onClick={() => router.back()}
+          aria-label={backLabel}
+          title={backLabel}
+        >
+          <ChevronLeft aria-hidden="true" />
+        </Button>
+        <div className="max-w-[min(60vw,24rem)] truncate text-center text-base font-semibold tracking-tight">
           {title}
-        </h1>
-        <div className="flex min-w-0 justify-end">{action}</div>
+        </div>
+        <div className="flex min-w-0 justify-self-end">{action}</div>
       </div>
     </header>
   )

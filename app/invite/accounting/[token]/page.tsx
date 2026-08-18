@@ -9,11 +9,8 @@ export default async function AccountingInvitePage({
   const [{ token }, user] = await Promise.all([params, getCurrentUser()])
 
   return (
-    <main className="relative flex min-h-svh items-center justify-center overflow-hidden bg-background px-5 py-10">
-      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_20%_10%,color-mix(in_oklab,var(--primary)_16%,transparent),transparent_36%),radial-gradient(circle_at_80%_80%,color-mix(in_oklab,var(--muted-foreground)_10%,transparent),transparent_34%)]" />
-      <div className="relative">
-        <AccountingInviteAccept token={token} signedIn={Boolean(user)} />
-      </div>
+    <main className="mx-auto flex min-h-svh w-full max-w-7xl items-center justify-center p-6">
+      <AccountingInviteAccept token={token} signedIn={Boolean(user)} />
     </main>
   )
 }

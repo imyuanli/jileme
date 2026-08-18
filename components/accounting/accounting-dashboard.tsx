@@ -4,13 +4,31 @@ import { useMemo, useState } from "react"
 import { addMonths, format, parseISO, subMonths } from "date-fns"
 import { zhCN } from "date-fns/locale"
 import useSWR from "swr"
-import { CircleDollarSign, Plus, ReceiptText } from "lucide-react"
+import { CircleDollarSign, Plus } from "lucide-react"
 import { AccountingBudget } from "@/components/accounting/accounting-budget"
 import { useAccountingEntry } from "@/components/accounting/accounting-entry-provider"
 import { AccountingMonthlySummary } from "@/components/accounting/accounting-monthly-summary"
 import { AccountingTransactionActions } from "@/components/accounting/accounting-transaction-actions"
+import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
+import {
+  Card,
+  CardAction,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card"
 import { Empty, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty"
+import {
+  Item,
+  ItemActions,
+  ItemContent,
+  ItemDescription,
+  ItemGroup,
+  ItemMedia,
+  ItemTitle,
+} from "@/components/ui/item"
 import { Skeleton } from "@/components/ui/skeleton"
 import { ACCOUNTING_CATEGORIES, getAccountingCategory } from "@/lib/constants/accounting"
 import { fetcher } from "@/lib/request"
@@ -44,87 +62,78 @@ export function AccountingDashboard() {
   }, [data?.transactions])
 
   return (
-    <div className="flex w-full flex-col gap-4 pb-16 lg:gap-6 lg:pb-0">
-      <h1 className="sr-only">明细</h1>
-      <main className="grid min-w-0 gap-4 lg:grid-cols-[minmax(20rem,24rem)_minmax(0,1fr)] lg:items-start lg:gap-6">
-        {error ? (
-          <div className="rounded-md bg-destructive/10 px-4 py-3 text-sm text-destructive lg:col-span-2">
-            {error.message}
-          </div>
-        ) : null}
+    <div className="grid min-w-0 gap-6 lg:grid-cols-[minmax(20rem,24rem)_minmax(0,1fr)] lg:items-start">
+      {error ? (
+        <Alert variant="destructive" className="lg:col-span-2">
+          <AlertDescription>{error.message}</AlertDescription>
+        </Alert>
+      ) : null}
 
-        {!error ? (
-          <>
-            <section
-              id="budget"
-              className="flex scroll-mt-6 flex-col gap-4 lg:sticky lg:top-8"
-              aria-label="明细概况"
-            >
-              <section className="hidden rounded-lg border border-border bg-card p-4 shadow-xs lg:block">
-                <div className="flex items-start gap-3">
-                  <span className="flex size-10 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary">
-                    <ReceiptText className="size-5" aria-hidden="true" />
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <h2 className="text-base font-semibold">先记一笔今天的花费</h2>
-                    <p className="mt-1 text-sm text-muted-foreground">
-                      输入金额、选择分类，备注可以先不填。保存后会同步到首页时间线。
-                    </p>
-                  </div>
-                </div>
-                <Button type="button" className="mt-4 w-full" onClick={openAccountingEntry}>
-                  <Plus />
+      {!error ? (
+        <>
+          <section
+            id="budget"
+            className="flex scroll-mt-6 flex-col gap-6 lg:sticky lg:top-6"
+            aria-label="明细概况"
+          >
+            <Card className="hidden lg:flex">
+              <CardHeader>
+                <CardTitle>快速记账</CardTitle>
+                <CardDescription>输入金额、选择分类，备注可以先不填。</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <Button type="button" className="w-full" onClick={openAccountingEntry}>
+                  <Plus data-icon="inline-start" />
                   记一笔
                 </Button>
-              </section>
+              </CardContent>
+            </Card>
 
-              <AccountingMonthlySummary
-                monthDate={monthDate}
-                incomeCents={data?.incomeCents ?? 0}
-                expenseCents={data?.expenseCents ?? 0}
-                onPreviousMonth={() => setMonthDate((date) => subMonths(date, 1))}
-                onNextMonth={() => setMonthDate((date) => addMonths(date, 1))}
-                budgetLoading={month === currentMonth && (isLoading || !data)}
-                budgetContent={
-                  month === currentMonth && data ? (
-                    <AccountingBudget compact budget={data.budget} onChanged={mutate} />
-                  ) : undefined
-                }
-              />
-            </section>
+            <AccountingMonthlySummary
+              monthDate={monthDate}
+              incomeCents={data?.incomeCents ?? 0}
+              expenseCents={data?.expenseCents ?? 0}
+              onPreviousMonth={() => setMonthDate((date) => subMonths(date, 1))}
+              onNextMonth={() => setMonthDate((date) => addMonths(date, 1))}
+              budgetLoading={month === currentMonth && (isLoading || !data)}
+              budgetContent={
+                month === currentMonth && data ? (
+                  <AccountingBudget compact budget={data.budget} onChanged={mutate} />
+                ) : undefined
+              }
+            />
+          </section>
 
-            <section
-              id="ledger"
-              aria-labelledby="transaction-list-title"
-              className="min-w-0 scroll-mt-6 rounded-lg border border-border bg-card p-4 shadow-xs sm:p-5"
-            >
-              <div className="mb-4 flex items-center justify-between gap-3">
-                <div>
-                  <h2 id="transaction-list-title" className="text-base font-semibold">
-                    收支明细
-                  </h2>
-                  <p className="mt-0.5 text-xs text-muted-foreground">记录越及时，月底越清楚。</p>
-                </div>
-                <span className="text-xs text-muted-foreground">
+          <Card
+            id="ledger"
+            aria-labelledby="transaction-list-title"
+            className="min-w-0 scroll-mt-6"
+          >
+            <CardHeader>
+              <CardTitle id="transaction-list-title">收支明细</CardTitle>
+              <CardDescription>记录越及时，月底越清楚。</CardDescription>
+              <CardAction>
+                <span className="text-sm text-muted-foreground">
                   {data?.transactions.length ?? 0} 笔
                 </span>
-              </div>
-
+              </CardAction>
+            </CardHeader>
+            <CardContent>
               {isLoading ? (
                 <div className="flex flex-col gap-3">
                   <Skeleton className="h-16 w-full" />
                   <Skeleton className="h-16 w-full" />
                 </div>
               ) : transactionGroups.length === 0 ? (
-                <Empty className="min-h-64 rounded-lg border border-dashed border-border p-6">
+                <Empty>
                   <EmptyHeader>
                     <EmptyMedia variant="icon">
                       <CircleDollarSign />
                     </EmptyMedia>
-                    <EmptyTitle className="text-base">本月还没有账单</EmptyTitle>
+                    <EmptyTitle>本月还没有账单</EmptyTitle>
                   </EmptyHeader>
                   <Button type="button" onClick={openAccountingEntry}>
-                    <Plus />
+                    <Plus data-icon="inline-start" />
                     记下第一笔
                   </Button>
                 </Empty>
@@ -137,8 +146,8 @@ export function AccountingDashboard() {
 
                     return (
                       <div key={dateKey}>
-                        <div className="mb-2 flex items-baseline justify-between gap-3">
-                          <h3 className="text-sm font-medium">
+                        <div className="mb-3 flex items-baseline justify-between gap-3">
+                          <h3 className="font-medium">
                             {format(parseISO(dateKey), "M月d日 EEEE", { locale: zhCN })}
                           </h3>
                           <span className="text-xs text-muted-foreground tabular-nums">
@@ -146,7 +155,7 @@ export function AccountingDashboard() {
                           </span>
                         </div>
 
-                        <div className="divide-y divide-border rounded-lg border border-border bg-card px-3">
+                        <ItemGroup>
                           {transactions.map((transaction) => {
                             const category =
                               getAccountingCategory(transaction.type, transaction.category) ??
@@ -155,42 +164,41 @@ export function AccountingDashboard() {
                             const income = transaction.type === "income"
 
                             return (
-                              <article
-                                key={transaction.id}
-                                className="flex min-h-16 items-center gap-3 py-3"
-                              >
-                                <span className="flex size-10 shrink-0 items-center justify-center rounded-md bg-muted text-foreground">
-                                  <Icon className="size-5" aria-hidden="true" />
-                                </span>
-                                <div className="min-w-0 flex-1">
-                                  <p className="truncate text-sm font-medium">
+                              <Item key={transaction.id} variant="outline">
+                                <ItemMedia variant="icon">
+                                  <Icon aria-hidden="true" />
+                                </ItemMedia>
+                                <ItemContent>
+                                  <ItemTitle>
                                     {transaction.note || category?.label || "其它"}
-                                  </p>
-                                  <p className="mt-0.5 text-xs text-muted-foreground">
+                                  </ItemTitle>
+                                  <ItemDescription>
                                     {category?.label}
                                     {transaction.ledgerAssignments.length
                                       ? ` · ${transaction.ledgerAssignments.map((ledger) => ledger.name).join("、")}`
                                       : " · 未加入账本"}
-                                  </p>
-                                </div>
-                                <div className="shrink-0 text-sm font-semibold text-foreground tabular-nums">
-                                  {income ? "+" : "-"}
-                                  {money.format(transaction.amountCents / 100)}
-                                </div>
-                                <AccountingTransactionActions transaction={transaction} />
-                              </article>
+                                  </ItemDescription>
+                                </ItemContent>
+                                <ItemActions>
+                                  <span className="font-medium tabular-nums">
+                                    {income ? "+" : "-"}
+                                    {money.format(transaction.amountCents / 100)}
+                                  </span>
+                                  <AccountingTransactionActions transaction={transaction} />
+                                </ItemActions>
+                              </Item>
                             )
                           })}
-                        </div>
+                        </ItemGroup>
                       </div>
                     )
                   })}
                 </div>
               )}
-            </section>
-          </>
-        ) : null}
-      </main>
+            </CardContent>
+          </Card>
+        </>
+      ) : null}
     </div>
   )
 }

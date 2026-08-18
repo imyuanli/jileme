@@ -3,12 +3,20 @@
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { useState } from "react"
-import { ArrowRight, BookHeart, LogIn } from "lucide-react"
+import { ArrowRight, LogIn } from "lucide-react"
 import { mutate as mutateCache } from "swr"
 import useSWRMutation from "swr/mutation"
 
+import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card"
 import { fetcher, RequestError } from "@/lib/request"
 import type {
   AcceptLedgerInviteRequest,
@@ -47,19 +55,16 @@ export function AccountingInviteAccept({ token, signedIn }: { token: string; sig
   return (
     <Card className="w-full max-w-md">
       <CardHeader>
-        <span className="mb-3 flex size-12 items-center justify-center rounded-full bg-primary/10 text-primary">
-          <BookHeart />
-        </span>
-        <CardTitle className="text-xl">有人邀请你共同记账</CardTitle>
+        <CardTitle>有人邀请你共同记账</CardTitle>
         <CardDescription>
           加入后，你可以查看账本，并管理自己记录的账单。别人的账单只能查看。
         </CardDescription>
       </CardHeader>
       <CardContent>
         {message ? (
-          <p className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">
-            {message}
-          </p>
+          <Alert variant="destructive">
+            <AlertDescription>{message}</AlertDescription>
+          </Alert>
         ) : null}
         {signedIn ? (
           <Button
@@ -70,7 +75,7 @@ export function AccountingInviteAccept({ token, signedIn }: { token: string; sig
             className="w-full"
           >
             {isAccepting ? "正在加入" : "接受邀请"}
-            <ArrowRight />
+            <ArrowRight data-icon="inline-end" />
           </Button>
         ) : (
           <Button
@@ -78,14 +83,16 @@ export function AccountingInviteAccept({ token, signedIn }: { token: string; sig
             className="w-full"
             render={<Link href={`/login?next=${encodeURIComponent(invitePath)}`} />}
           >
-            <LogIn />
+            <LogIn data-icon="inline-start" />
             登录后接受邀请
           </Button>
         )}
+      </CardContent>
+      <CardFooter>
         <p className="text-center text-xs text-muted-foreground">
           同一个链接可以邀请多位成员；重复打开不会重复加入。
         </p>
-      </CardContent>
+      </CardFooter>
     </Card>
   )
 }
