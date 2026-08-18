@@ -31,7 +31,7 @@ export function useAccountingEntry() {
 export function AccountingEntryProvider({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false)
   const [formSessionId, setFormSessionId] = useState(0)
-  const [initialLedgerIds, setInitialLedgerIds] = useState<string[] | null>(null)
+  const [initialLedgerIds, setInitialLedgerIds] = useState<string[]>([])
   const { trigger: createTransaction } = useSWRMutation<
     CreateAccountingTransactionResponse,
     RequestError,
@@ -50,14 +50,14 @@ export function AccountingEntryProvider({ children }: { children: ReactNode }) {
     },
   })
 
-  function beginAccountingEntry(ledgerIds: string[] | null) {
+  function beginAccountingEntry(ledgerIds: string[]) {
     setInitialLedgerIds(ledgerIds)
     setFormSessionId((current) => current + 1)
     setOpen(true)
   }
 
   function openAccountingEntry() {
-    beginAccountingEntry(null)
+    beginAccountingEntry([])
   }
 
   function openAccountingEntryForLedgers(ledgerIds: string[]) {

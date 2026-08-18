@@ -1,9 +1,9 @@
 "use client"
 
+import { useState } from "react"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { format } from "date-fns"
-import { CheckIcon, LibraryBig } from "lucide-react"
-import { useState } from "react"
+import { CheckIcon, ChevronDown, LibraryBig } from "lucide-react"
 import { Controller, useForm, useWatch } from "react-hook-form"
 import useSWR from "swr"
 import * as z from "zod"
@@ -18,21 +18,14 @@ import {
   InputGroupInput,
   InputGroupText,
 } from "@/components/ui/input-group"
-import {
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select"
 import { Spinner } from "@/components/ui/spinner"
+import { Textarea } from "@/components/ui/textarea"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { ACCOUNTING_CATEGORIES, ACCOUNTING_CATEGORY_CODES } from "@/lib/constants/accounting"
 import { fetcher, RequestError } from "@/lib/request"
+import { cn } from "@/lib/utils"
 import type { AccountingType, CreateAccountingTransactionRequest } from "@/types/accounting"
 import type { AccountingLedgerOption } from "@/types/accounting-ledgers"
-import { Textarea } from "@/components/ui/textarea"
 
 const accountingFormSchema = z
   .object({
@@ -61,7 +54,7 @@ const accountingFormSchema = z
 type AccountingFormValues = z.infer<typeof accountingFormSchema>
 
 type AccountingFormProps = {
-  initialLedgerIds: string[] | null
+  initialLedgerIds: string[]
   onSubmit: (input: CreateAccountingTransactionRequest) => Promise<void>
   onSuccess?: () => void
 }
@@ -79,7 +72,8 @@ export function AccountingForm({ initialLedgerIds, onSubmit, onSuccess }: Accoun
     "/api/accounting/ledgers/options",
     fetcher.get
   )
-  const [selectedLedgerIds, setSelectedLedgerIds] = useState<string[] | null>(initialLedgerIds)
+  const [selectedLedgerIds, setSelectedLedgerIds] = useState<string[]>(initialLedgerIds)
+  const [ledgerPanelOpen, setLedgerPanelOpen] = useState(false)
   const form = useForm<AccountingFormValues>({
     resolver: zodResolver(accountingFormSchema),
     defaultValues: {
@@ -92,10 +86,15 @@ export function AccountingForm({ initialLedgerIds, onSubmit, onSuccess }: Accoun
   })
 
   const type = useWatch({ control: form.control, name: "type" })
-  const category = useWatch({ control: form.control, name: "category" })
   const categories = ACCOUNTING_CATEGORIES[type]
-  const selectedCategory = categories.find((item) => item.code === category) ?? categories[0]
-  const SelectedCategoryIcon = selectedCategory.icon
+  const writableLedgers = ledgerOptions?.filter((ledger) => ledger.writable) ?? []
+  const selectedLedgers = writableLedgers.filter((ledger) => selectedLedgerIds.includes(ledger.id))
+  const selectedLedgerLabel =
+    selectedLedgers.length === 0
+      ? "未选择账本"
+      : selectedLedgers.length === 1
+        ? selectedLedgers[0].name
+        : `${selectedLedgers[0].name} 等 ${selectedLedgers.length} 个账本`
 
   async function handleSubmit(values: AccountingFormValues) {
     form.clearErrors("root")
@@ -107,10 +106,7 @@ export function AccountingForm({ initialLedgerIds, onSubmit, onSuccess }: Accoun
         amountCents: Math.round(Number(values.amount) * 100),
         note: values.note,
         occurredOn: format(values.occurredOn, "yyyy-MM-dd"),
-        ledgerSelection:
-          selectedLedgerIds === null
-            ? { mode: "quick-defaults" }
-            : { mode: "explicit", ledgerIds: selectedLedgerIds },
+        ledgerSelection: { mode: "explicit", ledgerIds: selectedLedgerIds },
       })
       onSuccess?.()
     } catch (error) {
@@ -125,12 +121,44 @@ export function AccountingForm({ initialLedgerIds, onSubmit, onSuccess }: Accoun
 
   return (
     <form onSubmit={form.handleSubmit(handleSubmit)}>
-      <FieldGroup>
+      <FieldGroup className="gap-5">
+        <Controller
+          name="amount"
+          control={form.control}
+          render={({ field, fieldState }) => (
+            <Field data-invalid={fieldState.invalid} className="gap-2">
+              <FieldLabel htmlFor="accounting-amount">交易金额</FieldLabel>
+              <InputGroup className="h-16 bg-card">
+                <InputGroupAddon className="pl-4">
+                  <InputGroupText className="text-xl font-semibold text-foreground">
+                    ¥
+                  </InputGroupText>
+                </InputGroupAddon>
+                <InputGroupInput
+                  {...field}
+                  id="accounting-amount"
+                  type="number"
+                  inputMode="decimal"
+                  min="0.01"
+                  max="999999999.99"
+                  step="0.01"
+                  placeholder="0.00"
+                  autoFocus
+                  required
+                  aria-invalid={fieldState.invalid}
+                  className="h-full text-3xl font-semibold tabular-nums md:text-4xl"
+                />
+              </InputGroup>
+              {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
+            </Field>
+          )}
+        />
+
         <Controller
           name="type"
           control={form.control}
           render={({ field, fieldState }) => (
-            <Field data-invalid={fieldState.invalid}>
+            <Field data-invalid={fieldState.invalid} className="gap-2">
               <FieldLabel id="accounting-type-label" className="sr-only">
                 收支类型
               </FieldLabel>
@@ -151,10 +179,16 @@ export function AccountingForm({ initialLedgerIds, onSubmit, onSuccess }: Accoun
                 className="flex w-full"
                 aria-labelledby="accounting-type-label"
               >
-                <ToggleGroupItem value="expense" className="flex-1">
+                <ToggleGroupItem
+                  value="expense"
+                  className="flex-1 data-[state=on]:bg-primary data-[state=on]:text-primary-foreground"
+                >
                   支出
                 </ToggleGroupItem>
-                <ToggleGroupItem value="income" className="flex-1">
+                <ToggleGroupItem
+                  value="income"
+                  className="flex-1 data-[state=on]:bg-primary data-[state=on]:text-primary-foreground"
+                >
                   收入
                 </ToggleGroupItem>
               </ToggleGroup>
@@ -164,89 +198,36 @@ export function AccountingForm({ initialLedgerIds, onSubmit, onSuccess }: Accoun
         />
 
         <Controller
-          name="amount"
-          control={form.control}
-          render={({ field, fieldState }) => (
-            <Field data-invalid={fieldState.invalid}>
-              <FieldLabel htmlFor="accounting-amount">金额</FieldLabel>
-              <InputGroup>
-                <InputGroupAddon>
-                  <InputGroupText>¥</InputGroupText>
-                </InputGroupAddon>
-                <InputGroupInput
-                  {...field}
-                  id="accounting-amount"
-                  type="number"
-                  inputMode="decimal"
-                  min="0.01"
-                  max="999999999.99"
-                  step="0.01"
-                  placeholder="0.00"
-                  autoFocus
-                  required
-                  aria-invalid={fieldState.invalid}
-                />
-              </InputGroup>
-              {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
-            </Field>
-          )}
-        />
-
-        <Controller
           name="category"
           control={form.control}
           render={({ field, fieldState }) => (
-            <Field data-invalid={fieldState.invalid}>
-              <FieldLabel htmlFor="accounting-category">分类</FieldLabel>
-              <Select
-                name={field.name}
-                value={field.value}
-                onValueChange={(value) => {
-                  if (typeof value === "string") field.onChange(value)
+            <Field data-invalid={fieldState.invalid} className="gap-2">
+              <FieldLabel id="accounting-category-label">分类</FieldLabel>
+              <ToggleGroup
+                value={[field.value]}
+                onValueChange={(values) => {
+                  const nextCategory = values[0]
+                  if (nextCategory) field.onChange(nextCategory)
                 }}
+                variant="outline"
+                className="grid max-h-52 w-full grid-cols-4 items-stretch gap-2 overflow-y-auto p-1 sm:grid-cols-5"
+                aria-labelledby="accounting-category-label"
               >
-                <SelectTrigger
-                  id="accounting-category"
-                  className="w-full"
-                  aria-invalid={fieldState.invalid}
-                >
-                  <SelectValue>
-                    <SelectedCategoryIcon aria-hidden="true" />
-                    {selectedCategory.label}
-                  </SelectValue>
-                </SelectTrigger>
-                <SelectContent align="start">
-                  <SelectGroup>
-                    {categories.map((item) => {
-                      const Icon = item.icon
+                {categories.map((item) => {
+                  const Icon = item.icon
 
-                      return (
-                        <SelectItem key={item.code} value={item.code}>
-                          <Icon aria-hidden="true" />
-                          {item.label}
-                        </SelectItem>
-                      )
-                    })}
-                  </SelectGroup>
-                </SelectContent>
-              </Select>
-              {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
-            </Field>
-          )}
-        />
-
-        <Controller
-          name="occurredOn"
-          control={form.control}
-          render={({ field, fieldState }) => (
-            <Field data-invalid={fieldState.invalid}>
-              <FieldLabel htmlFor="accounting-date">日期</FieldLabel>
-              <DatePicker
-                id="accounting-date"
-                value={field.value}
-                onChange={field.onChange}
-                aria-invalid={fieldState.invalid}
-              />
+                  return (
+                    <ToggleGroupItem
+                      key={item.code}
+                      value={item.code}
+                      className="h-16 min-w-0 flex-col gap-1 px-1 text-xs data-[state=on]:border-primary data-[state=on]:bg-primary data-[state=on]:text-primary-foreground"
+                    >
+                      <Icon className="size-5" aria-hidden="true" />
+                      <span className="truncate">{item.label}</span>
+                    </ToggleGroupItem>
+                  )
+                })}
+              </ToggleGroup>
               {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
             </Field>
           )}
@@ -256,13 +237,14 @@ export function AccountingForm({ initialLedgerIds, onSubmit, onSuccess }: Accoun
           name="note"
           control={form.control}
           render={({ field, fieldState }) => (
-            <Field data-invalid={fieldState.invalid}>
+            <Field data-invalid={fieldState.invalid} className="gap-2">
               <FieldLabel htmlFor="accounting-note">备注</FieldLabel>
               <Textarea
                 {...field}
                 id="accounting-note"
+                rows={2}
                 maxLength={200}
-                placeholder="可不填"
+                placeholder="写点什么，也可以留空"
                 aria-invalid={fieldState.invalid}
                 className="resize-none"
               />
@@ -271,55 +253,87 @@ export function AccountingForm({ initialLedgerIds, onSubmit, onSuccess }: Accoun
           )}
         />
 
-        <Field>
-          <FieldLabel>加入账本（可选）</FieldLabel>
-          {ledgerOptionsLoading ? (
-            <p className="text-sm text-muted-foreground">正在读取账本…</p>
-          ) : (ledgerOptions?.filter((ledger) => ledger.writable).length ?? 0) === 0 ? (
-            <div className="flex items-center gap-2 rounded-md border border-dashed border-border px-3 py-2 text-sm text-muted-foreground">
-              <LibraryBig className="size-4" aria-hidden="true" />
-              不选也可以，这笔账只会出现在明细里
-            </div>
-          ) : (
-            <div className="grid gap-2 rounded-md border border-border p-3">
-              {ledgerOptions
-                ?.filter((ledger) => ledger.writable)
-                .map((ledger) => {
-                  const checked = (
-                    selectedLedgerIds ??
-                    ledgerOptions.filter((item) => item.isQuickDefault).map((item) => item.id)
-                  ).includes(ledger.id)
+        <div className="grid gap-3 border-t border-border pt-5 sm:grid-cols-2">
+          <Controller
+            name="occurredOn"
+            control={form.control}
+            render={({ field, fieldState }) => (
+              <Field data-invalid={fieldState.invalid} className="gap-2">
+                <FieldLabel htmlFor="accounting-date">日期</FieldLabel>
+                <DatePicker
+                  id="accounting-date"
+                  value={field.value}
+                  onChange={field.onChange}
+                  aria-invalid={fieldState.invalid}
+                />
+                {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
+              </Field>
+            )}
+          />
 
-                  return (
-                    <label key={ledger.id} className="flex items-center gap-3 text-sm">
-                      <Checkbox
-                        checked={checked}
-                        onCheckedChange={(nextChecked) => {
-                          const current =
-                            selectedLedgerIds ??
-                            ledgerOptions
-                              .filter((item) => item.isQuickDefault)
-                              .map((item) => item.id)
-                          setSelectedLedgerIds(
-                            nextChecked
-                              ? [...new Set([...current, ledger.id])]
-                              : current.filter((id) => id !== ledger.id)
-                          )
-                        }}
-                      />
-                      <span className="min-w-0 flex-1 truncate">{ledger.name}</span>
-                      {ledger.isQuickDefault && initialLedgerIds === null ? (
-                        <span className="text-xs text-muted-foreground">快速默认</span>
-                      ) : null}
-                    </label>
-                  )
-                })}
+          <Field className="gap-2">
+            <FieldLabel id="accounting-ledgers-label">账本</FieldLabel>
+            <Button
+              type="button"
+              variant="outline"
+              className="w-full justify-between"
+              onClick={() => setLedgerPanelOpen((open) => !open)}
+              aria-labelledby="accounting-ledgers-label accounting-ledgers-value"
+              aria-expanded={ledgerPanelOpen}
+            >
+              <span id="accounting-ledgers-value" className="min-w-0 truncate">
+                {ledgerOptionsLoading ? "正在读取账本…" : selectedLedgerLabel}
+              </span>
+              <ChevronDown
+                className={cn("transition-transform", ledgerPanelOpen && "rotate-180")}
+                aria-hidden="true"
+              />
+            </Button>
+          </Field>
+
+          {ledgerPanelOpen ? (
+            <div className="sm:col-span-2">
+              {ledgerOptionsLoading ? (
+                <p className="border border-dashed border-border px-3 py-3 text-sm text-muted-foreground">
+                  正在读取账本…
+                </p>
+              ) : writableLedgers.length === 0 ? (
+                <div className="flex items-center gap-2 border border-dashed border-border px-3 py-3 text-sm text-muted-foreground">
+                  <LibraryBig className="size-4" aria-hidden="true" />
+                  还没有可加入的账本，这笔账会保留在明细里
+                </div>
+              ) : (
+                <div className="grid gap-1 border border-border bg-muted/20 p-2 sm:grid-cols-2">
+                  {writableLedgers.map((ledger) => {
+                    const checked = selectedLedgerIds.includes(ledger.id)
+
+                    return (
+                      <label
+                        key={ledger.id}
+                        className="flex min-h-11 items-center gap-3 px-2 text-sm hover:bg-muted"
+                      >
+                        <Checkbox
+                          checked={checked}
+                          onCheckedChange={(nextChecked) =>
+                            setSelectedLedgerIds((current) =>
+                              nextChecked
+                                ? [...new Set([...current, ledger.id])]
+                                : current.filter((id) => id !== ledger.id)
+                            )
+                          }
+                        />
+                        <span className="min-w-0 flex-1 truncate">{ledger.name}</span>
+                      </label>
+                    )
+                  })}
+                </div>
+              )}
+              <p className="mt-2 text-xs text-muted-foreground">
+                可同时加入多个账本；不选择时只会出现在你的明细中。
+              </p>
             </div>
-          )}
-          <p className="text-xs text-muted-foreground">
-            同一笔账可以加入多个账本；不选择时仍会保留在你的明细中。
-          </p>
-        </Field>
+          ) : null}
+        </div>
 
         {form.formState.errors.root?.message ? (
           <FieldError>{form.formState.errors.root.message}</FieldError>

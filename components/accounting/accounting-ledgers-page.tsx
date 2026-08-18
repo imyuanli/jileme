@@ -1,15 +1,15 @@
 "use client"
 
-import { useMemo, useState } from "react"
+import { useState } from "react"
 import Link from "next/link"
 import { format } from "date-fns"
-import { BookOpen, Check, Plus, Users, WalletCards } from "lucide-react"
+import { BookOpen, Plus, Users, WalletCards } from "lucide-react"
 import useSWR, { mutate as mutateCache } from "swr"
 import useSWRMutation from "swr/mutation"
 
+import { AppHeader } from "@/components/app/app-header"
+import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { Checkbox } from "@/components/ui/checkbox"
 import {
   Dialog,
   DialogContent,
@@ -28,8 +28,6 @@ import type {
   AccountingLedgerSummary,
   CreateLedgerRequest,
   CreateLedgerResponse,
-  UpdateQuickLedgerDefaultsRequest,
-  UpdateQuickLedgerDefaultsResponse,
 } from "@/types/accounting-ledgers"
 
 const money = new Intl.NumberFormat("zh-CN", {
@@ -48,7 +46,6 @@ export function AccountingLedgersPage() {
   const [createOpen, setCreateOpen] = useState(false)
   const [createName, setCreateName] = useState("")
   const [createError, setCreateError] = useState("")
-  const [defaultsMessage, setDefaultsMessage] = useState("")
   const month = format(new Date(), "yyyy-MM")
   const { data, error, isLoading, mutate } = useSWR<AccountingLedgerSummary[]>(
     `/api/accounting/ledgers/list?month=${month}`,
@@ -70,29 +67,11 @@ export function AccountingLedgersPage() {
       setCreateError(createFailure.message)
     },
   })
-  const { trigger: updateQuickDefaults, isMutating: isUpdatingQuickDefaults } = useSWRMutation<
-    UpdateQuickLedgerDefaultsResponse,
-    RequestError,
-    string,
-    UpdateQuickLedgerDefaultsRequest
-  >("/api/accounting/ledgers/quick-defaults/update", fetcher.post, {
-    throwOnError: false,
-    onSuccess: async () => {
-      setDraftDefaults(null)
-      setDefaultsMessage("快速记账默认选择已保存")
-      await Promise.all([mutate(), mutateCache("/api/accounting/ledgers/options")])
-    },
-    onError: (saveError) => {
-      setDefaultsMessage(saveError.message)
-    },
-  })
-  const quickDefaultIds = useMemo(
-    () => data?.filter((ledger) => ledger.isQuickDefault).map((ledger) => ledger.id) ?? [],
-    [data]
-  )
-  const [draftDefaults, setDraftDefaults] = useState<string[] | null>(null)
-  const selectedDefaults = draftDefaults ?? quickDefaultIds
-  const writableLedgers = data?.filter((ledger) => ledger.role !== "viewer") ?? []
+
+  function openCreateDialog() {
+    setCreateError("")
+    setCreateOpen(true)
+  }
 
   async function handleCreate() {
     const name = createName.trim()
@@ -104,139 +83,89 @@ export function AccountingLedgersPage() {
     await createLedger({ name })
   }
 
-  async function handleSaveDefaults() {
-    setDefaultsMessage("")
-    await updateQuickDefaults({ ledgerIds: selectedDefaults })
-  }
-
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col gap-5 pb-16 lg:pb-0">
-      <header className="flex items-start justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">账本</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            把同一笔账放进家庭、旅行或任何共同账本，不影响个人明细。
-          </p>
-        </div>
-        <Button type="button" onClick={() => setCreateOpen(true)}>
-          <Plus />
-          新建账本
-        </Button>
-      </header>
-
-      {error ? (
-        <p className="rounded-md bg-destructive/10 px-4 py-3 text-sm text-destructive">
-          {error.message}
-        </p>
-      ) : null}
-
-      {writableLedgers.length > 0 ? (
-        <Card size="sm">
-          <CardHeader>
-            <CardTitle>快速记账默认加入</CardTitle>
-            <p className="text-sm text-muted-foreground">
-              可多选，也可以全部不选。这里只决定外层“+”默认勾选哪些账本。
-            </p>
-          </CardHeader>
-          <CardContent>
-            <div className="flex flex-wrap gap-2">
-              {writableLedgers.map((ledger) => {
-                const checked = selectedDefaults.includes(ledger.id)
-                return (
-                  <label
-                    key={ledger.id}
-                    className="flex items-center gap-2 rounded-md border border-border px-3 py-2 text-sm"
-                  >
-                    <Checkbox
-                      checked={checked}
-                      onCheckedChange={(nextChecked) =>
-                        setDraftDefaults(
-                          nextChecked
-                            ? [...new Set([...selectedDefaults, ledger.id])]
-                            : selectedDefaults.filter((id) => id !== ledger.id)
-                        )
-                      }
-                    />
-                    {ledger.name}
-                  </label>
-                )
-              })}
-            </div>
-            {draftDefaults ? (
-              <Button type="button" onClick={handleSaveDefaults} disabled={isUpdatingQuickDefaults}>
-                <Check />
-                {isUpdatingQuickDefaults ? "保存中" : "保存默认选择"}
-              </Button>
-            ) : null}
-            {defaultsMessage ? (
-              <p className="text-xs text-muted-foreground">{defaultsMessage}</p>
-            ) : null}
-          </CardContent>
-        </Card>
-      ) : null}
-
-      {isLoading ? (
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-          <Skeleton className="h-48" />
-          <Skeleton className="h-48" />
-        </div>
-      ) : data?.length ? (
-        <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3" aria-label="全部账本">
-          {data.map((ledger) => (
-            <Link
-              key={ledger.id}
-              href={`/accounting/ledgers/${ledger.id}`}
-              className="group rounded-xl bg-card p-5 shadow-xs ring-1 ring-foreground/10 transition-transform hover:-translate-y-0.5"
-            >
-              <div className="flex items-start justify-between gap-3">
-                <span className="flex size-10 items-center justify-center rounded-md bg-primary/10 text-primary">
-                  <BookOpen className="size-5" />
-                </span>
-                <span className="rounded-full bg-muted px-2 py-1 text-xs text-muted-foreground">
-                  {roleLabels[ledger.role]}
-                </span>
-              </div>
-              <h2 className="mt-5 truncate text-lg font-semibold">{ledger.name}</h2>
-              <div className="mt-4 grid grid-cols-2 gap-3 text-sm tabular-nums">
-                <div>
-                  <p className="text-xs text-muted-foreground">本月支出</p>
-                  <p className="mt-1 font-medium">{money.format(ledger.expenseCents / 100)}</p>
-                </div>
-                <div>
-                  <p className="text-xs text-muted-foreground">本月收入</p>
-                  <p className="mt-1 font-medium">{money.format(ledger.incomeCents / 100)}</p>
-                </div>
-              </div>
-              <div className="mt-5 flex items-center justify-between border-t border-border pt-3 text-xs text-muted-foreground">
-                <span className="flex items-center gap-1">
-                  <WalletCards className="size-3.5" />
-                  {ledger.transactionCount} 笔
-                </span>
-                <span className="flex items-center gap-1">
-                  <Users className="size-3.5" />
-                  {ledger.memberCount} 人
-                </span>
-              </div>
-            </Link>
-          ))}
-        </section>
-      ) : (
-        <Empty className="min-h-72 rounded-xl border border-dashed border-border">
-          <EmptyHeader>
-            <EmptyMedia variant="icon">
-              <BookOpen />
-            </EmptyMedia>
-            <EmptyTitle>还没有账本</EmptyTitle>
-          </EmptyHeader>
-          <p className="max-w-sm text-center text-sm text-muted-foreground">
-            日常记账不需要先创建账本。需要家庭共记或专题归档时，再建一个就好。
-          </p>
-          <Button type="button" onClick={() => setCreateOpen(true)}>
-            <Plus />
-            新建第一个账本
+    <div className="min-h-full">
+      <AppHeader
+        title="账本"
+        backLabel="返回"
+        action={
+          <Button type="button" variant="ghost" className="min-h-11" onClick={openCreateDialog}>
+            <Plus aria-hidden="true" />
+            新建
           </Button>
-        </Empty>
-      )}
+        }
+      />
+
+      <div className="mx-auto flex w-full max-w-5xl flex-col gap-4 p-4 pb-24 sm:p-6 lg:p-8">
+        {error ? (
+          <p className="border border-destructive bg-destructive/10 px-4 py-3 text-sm text-destructive">
+            {error.message}
+          </p>
+        ) : null}
+
+        {isLoading ? (
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3" aria-label="正在读取账本">
+            <Skeleton className="h-40" />
+            <Skeleton className="h-40" />
+          </div>
+        ) : data?.length ? (
+          <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3" aria-label="全部账本">
+            {data.map((ledger) => (
+              <Link
+                key={ledger.id}
+                href={`/accounting/ledgers/${ledger.id}`}
+                className="group border border-border bg-card p-4 shadow-xs transition-[transform,box-shadow,background-color] hover:-translate-y-0.5 hover:bg-muted/20 hover:shadow-sm focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50 active:translate-y-px"
+              >
+                <div className="flex min-w-0 items-center gap-3">
+                  <span className="flex size-9 shrink-0 items-center justify-center bg-primary/10 text-primary">
+                    <BookOpen className="size-4" aria-hidden="true" />
+                  </span>
+                  <h2 className="min-w-0 flex-1 truncate font-semibold">{ledger.name}</h2>
+                  <Badge variant="outline">{roleLabels[ledger.role]}</Badge>
+                </div>
+
+                <div className="mt-4 grid grid-cols-2 border-y border-border py-3 text-sm tabular-nums">
+                  <div className="min-w-0 border-r border-border pr-3">
+                    <p className="text-xs text-muted-foreground">本月支出</p>
+                    <p className="mt-1 truncate font-semibold">
+                      {money.format(ledger.expenseCents / 100)}
+                    </p>
+                  </div>
+                  <div className="min-w-0 pl-3">
+                    <p className="text-xs text-muted-foreground">本月收入</p>
+                    <p className="mt-1 truncate font-semibold">
+                      {money.format(ledger.incomeCents / 100)}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="mt-3 flex items-center justify-between text-xs text-muted-foreground">
+                  <span className="flex items-center gap-1.5">
+                    <WalletCards className="size-3.5" aria-hidden="true" />
+                    {ledger.transactionCount} 笔账单
+                  </span>
+                  <span className="flex items-center gap-1.5">
+                    <Users className="size-3.5" aria-hidden="true" />
+                    {ledger.memberCount} 位成员
+                  </span>
+                </div>
+              </Link>
+            ))}
+          </section>
+        ) : (
+          <Empty className="min-h-56 border border-dashed border-border">
+            <EmptyHeader>
+              <EmptyMedia variant="icon">
+                <BookOpen />
+              </EmptyMedia>
+              <EmptyTitle>还没有账本</EmptyTitle>
+            </EmptyHeader>
+            <p className="max-w-sm text-center text-sm text-muted-foreground">
+              日常记账不需要先创建账本。需要家庭共记或专题归档时，再建一个就好。
+            </p>
+          </Empty>
+        )}
+      </div>
 
       <Dialog open={createOpen} onOpenChange={setCreateOpen}>
         <DialogContent>

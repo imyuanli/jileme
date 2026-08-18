@@ -21,7 +21,7 @@ import type { CreateAccountingTransactionRequest } from "@/types/accounting"
 type AccountingEntryDrawerProps = {
   open: boolean
   formSessionId: number
-  initialLedgerIds: string[] | null
+  initialLedgerIds: string[]
   onOpenChange: (open: boolean) => void
   onSubmit: (input: CreateAccountingTransactionRequest) => Promise<void>
   onSuccess?: () => void
@@ -48,12 +48,12 @@ export function AccountingEntryDrawer({
   if (isMobile) {
     return (
       <Drawer open={open} onOpenChange={onOpenChange} showSwipeHandle>
-        <DrawerContent>
+        <DrawerContent className="[--drawer-content-max-height:calc(100dvh-1rem)]">
           <DrawerHeader>
             <DrawerTitle>{TITLE}</DrawerTitle>
             <DrawerDescription>{DESCRIPTION}</DrawerDescription>
           </DrawerHeader>
-          <div className="overflow-y-auto p-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
+          <div className="min-h-0 overflow-y-auto overscroll-contain p-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
             <AccountingForm
               key={formSessionId}
               initialLedgerIds={initialLedgerIds}
@@ -68,7 +68,7 @@ export function AccountingEntryDrawer({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[calc(100svh-2rem)] overflow-y-auto">
+      <DialogContent className="max-h-[calc(100svh-2rem)] overflow-y-auto sm:max-w-xl">
         <DialogHeader>
           <DialogTitle>{TITLE}</DialogTitle>
           <DialogDescription>{DESCRIPTION}</DialogDescription>
