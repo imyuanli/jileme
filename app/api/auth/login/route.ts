@@ -36,7 +36,7 @@ export async function POST(request: Request) {
     }
 
     return ok({ email: data.user?.email ?? email } satisfies LoginResponse)
-  } catch (error) {
-    return fail(error)
+  } catch {
+    return fail(undefined, "登录失败，请稍后再试", "AUTH_LOGIN_FAILED")
   }
 }

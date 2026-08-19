@@ -51,6 +51,10 @@ export const notFound = (message = "资源不存在", code: ApiCode = 404) => {
   return json(404, code, message)
 }
 
+export const tooManyRequests = (message = "请求过于频繁", code: ApiCode = 429) => {
+  return json(429, code, message)
+}
+
 export const fail = (error?: unknown, message = DEFAULT_ERROR_MESSAGE, code: ApiCode = 500) => {
   return json(500, code, getErrorMessage(error, message))
 }

@@ -11,3 +11,21 @@ export type LoginRequest = {
 export type LoginResponse = {
   email: string
 }
+
+export type SendEmailOtpRequest = {
+  email: string
+}
+
+export type SendEmailOtpResponse = {
+  email: string
+  resendAfterSeconds: number
+}
+
+export type VerifyEmailOtpRequest = {
+  email: string
+  token: string
+}
+
+export type VerifyEmailOtpResponse = {
+  email: string
+}
