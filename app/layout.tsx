@@ -1,15 +1,14 @@
 import type { Metadata } from "next"
-import { DM_Sans, Space_Mono } from "next/font/google"
+import { Geist, Geist_Mono } from "next/font/google"
 import "./globals.css"
 import { TooltipProvider } from "@/components/ui/tooltip"
 
-const fontSans = DM_Sans({
+const fontSans = Geist({
   subsets: ["latin"],
   variable: "--font-sans",
 })
 
-const fontMono = Space_Mono({
-  weight: "400",
+const fontMono = Geist_Mono({
   subsets: ["latin"],
   variable: "--font-mono",
 })
