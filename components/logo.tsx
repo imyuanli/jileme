@@ -1,12 +1,15 @@
+import Image from "next/image"
 import Link from "next/link"
 
-const Logo = () => {
+type LogoProps = {
+  href?: string
+}
+
+const Logo = ({ href = "/console" }: LogoProps) => {
   return (
-    <Link href="/console">
-      <div className="flex items-center gap-1.5">
-        <img src="/logo.svg" alt="logo" className="h-8 w-8" />
-        <span className="text-lg font-bold">记了么</span>
-      </div>
+    <Link href={href} className="flex items-center gap-1.5" aria-label="记了么">
+      <Image src="/logo.svg" alt="" width={32} height={32} />
+      <span className="text-lg font-bold">记了么</span>
     </Link>
   )
 }
