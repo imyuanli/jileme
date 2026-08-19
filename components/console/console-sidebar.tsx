@@ -2,7 +2,6 @@
 
 import Link from "next/link"
 import { usePathname } from "next/navigation"
-import { BookOpenText } from "lucide-react"
 
 import {
   Sidebar,
@@ -22,6 +21,7 @@ import {
 import { ConsoleQuickRecord } from "@/components/console/console-quick-record"
 import { ConsoleUserMenu } from "@/components/console/console-user-menu"
 import { CONSOLE_NAVIGATION, RECORD_MODULES } from "@/lib/constants/console"
+import Logo from "@/components/logo"
 
 function isActivePath(pathname: string, href: string) {
   const path = href.split("#")[0]
@@ -35,15 +35,7 @@ export function ConsoleSidebar() {
   return (
     <Sidebar collapsible="none" className="hidden border-r border-sidebar-border lg:flex">
       <SidebarHeader className="p-4">
-        <Link href="/console" className="flex min-w-0 items-center gap-3 px-2 py-1">
-          <span className="flex size-9 items-center justify-center rounded-md bg-primary text-primary-foreground">
-            <BookOpenText aria-hidden="true" />
-          </span>
-          <span className="min-w-0">
-            <span className="block truncate text-sm font-semibold">jileme</span>
-            <span className="block truncate text-xs text-muted-foreground">生活记录控制台</span>
-          </span>
-        </Link>
+        <Logo />
       </SidebarHeader>
 
       <SidebarContent>
