@@ -141,11 +141,7 @@ export function AccountingLedgerDetail({ ledgerId }: { ledgerId: string }) {
 
   if (error) {
     return (
-      <AppPageShell
-        title="账本"
-        backLabel="返回账本"
-        breadcrumbs={[{ label: "账本", href: "/accounting/ledgers" }, { label: "当前账本" }]}
-      >
+      <AppPageShell title="账本" backLabel="返回账本">
         <Alert variant="destructive">
           <AlertDescription>{error.message}</AlertDescription>
         </Alert>
@@ -158,10 +154,7 @@ export function AccountingLedgerDetail({ ledgerId }: { ledgerId: string }) {
       <AppPageShell
         title={data?.name ?? "账本"}
         backLabel="返回账本"
-        breadcrumbs={[
-          { label: "账本", href: "/accounting/ledgers" },
-          { label: data?.name ?? "当前账本" },
-        ]}
+        breadcrumbLabelOverrides={{ ledgerId: data?.name }}
         mobileAction={
           data?.role === "owner" ? (
             <Button

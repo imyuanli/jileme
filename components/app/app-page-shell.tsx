@@ -1,25 +1,13 @@
-import { Fragment, type ReactNode } from "react"
-import Link from "next/link"
+import { Suspense, type ReactNode } from "react"
 
+import { AppBreadcrumbs } from "@/components/app/app-breadcrumbs"
 import { AppHeader } from "@/components/app/app-header"
-import {
-  Breadcrumb,
-  BreadcrumbItem,
-  BreadcrumbLink,
-  BreadcrumbList,
-  BreadcrumbPage,
-  BreadcrumbSeparator,
-} from "@/components/ui/breadcrumb"
-
-export type AppPageBreadcrumb = {
-  label: string
-  href?: string
-}
+import type { BreadcrumbLabelOverrides } from "@/lib/navigation/app-breadcrumbs"
 
 type AppPageShellProps = {
   title: string
   backLabel?: string
-  breadcrumbs: AppPageBreadcrumb[]
+  breadcrumbLabelOverrides?: BreadcrumbLabelOverrides
   mobileAction?: ReactNode
   desktopActions?: ReactNode
   children: ReactNode
@@ -28,7 +16,7 @@ type AppPageShellProps = {
 export function AppPageShell({
   title,
   backLabel,
-  breadcrumbs,
+  breadcrumbLabelOverrides,
   mobileAction,
   desktopActions,
   children,
@@ -38,28 +26,9 @@ export function AppPageShell({
       <AppHeader title={title} backLabel={backLabel} action={mobileAction} />
       <header className="hidden border-b border-border lg:block">
         <div className="mx-auto flex h-14 w-full max-w-7xl items-center justify-between gap-6 px-6">
-          <Breadcrumb>
-            <BreadcrumbList>
-              {breadcrumbs.map((breadcrumb, index) => {
-                const isCurrent = index === breadcrumbs.length - 1
-
-                return (
-                  <Fragment key={`${breadcrumb.label}-${index}`}>
-                    <BreadcrumbItem>
-                      {breadcrumb.href && !isCurrent ? (
-                        <BreadcrumbLink render={<Link href={breadcrumb.href} />}>
-                          {breadcrumb.label}
-                        </BreadcrumbLink>
-                      ) : (
-                        <BreadcrumbPage>{breadcrumb.label}</BreadcrumbPage>
-                      )}
-                    </BreadcrumbItem>
-                    {!isCurrent ? <BreadcrumbSeparator /> : null}
-                  </Fragment>
-                )
-              })}
-            </BreadcrumbList>
-          </Breadcrumb>
+          <Suspense fallback={null}>
+            <AppBreadcrumbs labelOverrides={breadcrumbLabelOverrides} />
+          </Suspense>
           {desktopActions ? (
             <div className="flex shrink-0 items-center gap-2">{desktopActions}</div>
           ) : null}

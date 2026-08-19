@@ -216,15 +216,7 @@ export function AccountingLedgerSettings({ ledgerId }: { ledgerId: string }) {
 
   if (isLoading) {
     return (
-      <AppPageShell
-        title="账本设置"
-        backLabel="返回账本"
-        breadcrumbs={[
-          { label: "账本", href: "/accounting/ledgers" },
-          { label: "当前账本", href: `/accounting/ledgers/${ledgerId}` },
-          { label: "设置" },
-        ]}
-      >
+      <AppPageShell title="账本设置" backLabel="返回账本">
         <div className="grid gap-6">
           <Skeleton className="h-48" />
           <Skeleton className="h-96" />
@@ -236,15 +228,7 @@ export function AccountingLedgerSettings({ ledgerId }: { ledgerId: string }) {
 
   if (error || !data) {
     return (
-      <AppPageShell
-        title="账本设置"
-        backLabel="返回账本"
-        breadcrumbs={[
-          { label: "账本", href: "/accounting/ledgers" },
-          { label: "当前账本", href: `/accounting/ledgers/${ledgerId}` },
-          { label: "设置" },
-        ]}
-      >
+      <AppPageShell title="账本设置" backLabel="返回账本">
         <Alert variant="destructive">
           <AlertDescription>{error?.message ?? "读取账本设置失败"}</AlertDescription>
         </Alert>
@@ -258,26 +242,19 @@ export function AccountingLedgerSettings({ ledgerId }: { ledgerId: string }) {
       : new URL(data.invitePath, window.location.origin).toString()
 
   return (
-    <>
+    <div>
       <AppPageShell
         title="账本设置"
         backLabel="返回账本"
-        breadcrumbs={[
-          { label: "账本", href: "/accounting/ledgers" },
-          { label: data.ledger.name, href: `/accounting/ledgers/${ledgerId}` },
-          { label: "设置" },
-        ]}
+        breadcrumbLabelOverrides={{ ledgerId: data.ledger.name }}
       >
-        <div className="flex flex-col gap-6">
-          <Card>
-            <CardHeader>
+        <div className="flex flex-col gap-6 w-full max-w-4xl mx-auto">
+          <Card className="p-0 gap-0">
+            <CardContent className="p-5">
               <CardTitle>账本名称</CardTitle>
               <CardDescription>成员看到的账本名称会同步更新。</CardDescription>
-            </CardHeader>
-            <CardContent>
               <FieldGroup>
                 <Field>
-                  <FieldLabel htmlFor="settings-ledger-name">名称</FieldLabel>
                   <Input
                     id="settings-ledger-name"
                     value={nameDraft ?? data.ledger.name}
@@ -289,7 +266,8 @@ export function AccountingLedgerSettings({ ledgerId }: { ledgerId: string }) {
                 </Field>
               </FieldGroup>
             </CardContent>
-            <CardFooter className="justify-end border-t">
+            <Separator />
+            <CardFooter className="justify-end px-5 pt-3 pb-3">
               <Button type="button" onClick={handleRename} disabled={isRenaming}>
                 {isRenaming ? <Spinner data-icon="inline-start" /> : null}
                 {isRenaming ? "保存中" : "保存"}
@@ -476,6 +454,6 @@ export function AccountingLedgerSettings({ ledgerId }: { ledgerId: string }) {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-    </>
+    </div>
   )
 }

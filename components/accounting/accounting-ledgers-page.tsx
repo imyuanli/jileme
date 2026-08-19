@@ -89,7 +89,6 @@ export function AccountingLedgersPage() {
       <AppPageShell
         title="账本"
         backLabel="返回"
-        breadcrumbs={[{ label: "账本" }]}
         mobileAction={
           <Button type="button" variant="ghost" onClick={openCreateDialog}>
             <Plus data-icon="inline-start" />
