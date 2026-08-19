@@ -72,9 +72,9 @@ const periodCopy: Record<
   AccountingPeriod,
   { budgetLabel: string; fieldLabel: string; periodLabel: string }
 > = {
-  day: { budgetLabel: "今日预算", fieldLabel: "每日最大支出", periodLabel: "每日" },
-  week: { budgetLabel: "本周预算", fieldLabel: "每周最大支出", periodLabel: "每周" },
-  month: { budgetLabel: "本月预算", fieldLabel: "每月最大支出", periodLabel: "每月" },
+  day: { budgetLabel: "今日预算", fieldLabel: "每日预算", periodLabel: "每日" },
+  week: { budgetLabel: "本周预算", fieldLabel: "每周预算", periodLabel: "每周" },
+  month: { budgetLabel: "本月预算", fieldLabel: "每月预算", periodLabel: "每月" },
 }
 
 export function AccountingBudget({
@@ -174,7 +174,7 @@ export function AccountingBudget({
 
     const amount = Number(new FormData(event.currentTarget).get("budget"))
     if (!Number.isFinite(amount) || amount <= 0) {
-      setSaveMessage("请输入正确的额度")
+      setSaveMessage("请输入正确的预算金额")
       return
     }
 
@@ -207,14 +207,14 @@ export function AccountingBudget({
         </h2>
         {!readOnly && compact ? (
           <Button type="button" variant="ghost" size="sm" className="shrink-0" onClick={openEditor}>
-            设置额度
+            设置预算
           </Button>
         ) : null}
       </div>
       <Progress className="mt-2" value={percentage} aria-label={`${copy.budgetLabel}使用进度`} />
       <div className="mt-1.5 flex items-center justify-between gap-3 text-xs text-muted-foreground tabular-nums">
         <span className="truncate">已支出 {money.format(budget.spentCents / 100)}</span>
-        <span className="shrink-0">额度 {money.format(budget.amountCents / 100)}</span>
+        <span className="shrink-0">预算 {money.format(budget.amountCents / 100)}</span>
       </div>
     </div>
   ) : readOnly || !compact ? null : (
@@ -263,7 +263,7 @@ export function AccountingBudget({
             <DrawerHeader className="relative border-b border-border p-4 text-left">
               <DrawerTitle>{budget ? "修改预算" : "设置预算"}</DrawerTitle>
               <DrawerDescription className="sr-only">
-                设置当前使用的预算周期和额度
+                设置当前使用的预算周期和金额
               </DrawerDescription>
               {compact && budget ? (
                 <DropdownMenu>

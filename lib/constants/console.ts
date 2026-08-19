@@ -23,7 +23,7 @@ export const RECORD_MODULES = [
     name: "记账",
     href: "/accounting",
     status: "可进入",
-    summary: "记录收入、支出、额度和账本",
+    summary: "记录收入、支出、预算和账本",
     icon: CircleDollarSign,
     active: true,
   },
