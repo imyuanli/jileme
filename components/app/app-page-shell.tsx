@@ -1,4 +1,4 @@
-import { Suspense, type ReactNode } from "react"
+import { type ReactNode, Suspense } from "react"
 
 import { AppBreadcrumbs } from "@/components/app/app-breadcrumbs"
 import { AppHeader } from "@/components/app/app-header"
@@ -34,7 +34,7 @@ export function AppPageShell({
           ) : null}
         </div>
       </header>
-      <main className="mx-auto w-full max-w-7xl p-6">
+      <main className="mx-auto w-full max-w-7xl p-4">
         <h1 className="sr-only">{title}</h1>
         {children}
       </main>
