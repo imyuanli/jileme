@@ -1,5 +1,15 @@
 This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
 
+## SEO 与 GEO 配置
+
+生产环境请设置公开站点地址，供 canonical、Open Graph、sitemap 和结构化数据使用：
+
+```bash
+NEXT_PUBLIC_SITE_URL=https://your-domain.example
+```
+
+本地开发未设置时默认使用 `http://localhost:3000`。
+
 ## Getting Started
 
 First, run the development server:

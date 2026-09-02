@@ -1,9 +1,17 @@
+import type { Metadata } from "next"
 import { redirect } from "next/navigation"
 
 import { LoginForm } from "./login-form"
 import Logo from "@/components/logo"
 import { getSafeNextPath } from "@/lib/safe-next-path"
 import { getCurrentUser } from "@/lib/server/auth"
+
+export const metadata: Metadata = {
+  robots: {
+    index: false,
+    follow: false,
+  },
+}
 
 export default async function LoginPage({
   searchParams,

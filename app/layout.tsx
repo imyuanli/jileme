@@ -2,6 +2,7 @@ import type { Metadata } from "next"
 import { Geist, Geist_Mono } from "next/font/google"
 import "./globals.css"
 import { TooltipProvider } from "@/components/ui/tooltip"
+import { SITE_DESCRIPTION, SITE_NAME, SITE_URL } from "@/lib/site-config"
 
 const fontSans = Geist({
   subsets: ["latin"],
@@ -18,8 +19,13 @@ export const metadata: Metadata = {
     default: "记了么｜把生活一件件记下来",
     template: "%s｜记了么",
   },
-  description:
-    "记了么是一个 all in one 生活记录平台，把账目、日记、目标、打卡、日程和笔记收进同一个地方。",
+  metadataBase: SITE_URL,
+  description: SITE_DESCRIPTION,
+  applicationName: SITE_NAME,
+  authors: [{ name: SITE_NAME, url: SITE_URL }],
+  creator: SITE_NAME,
+  publisher: SITE_NAME,
+  category: "lifestyle",
 }
 
 export default function RootLayout({
