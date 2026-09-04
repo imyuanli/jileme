@@ -2,6 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js"
 
 import type { HomeBlock, HomeDayData, HomeModuleId, HomeSlot } from "@/types/home"
 import { getAccountingHomeBlocks } from "@/lib/server/accounting-home"
+import { listCheckins } from "@/lib/server/checkins"
 
 type HomeProviderContext = {
   supabase: SupabaseClient
@@ -24,6 +25,37 @@ const HOME_MODULE_PROVIDERS: HomeModuleProvider[] = [
     errorSlot: "records",
     order: 100,
     load: ({ supabase, userId, dateKey }) => getAccountingHomeBlocks(supabase, userId, dateKey),
+  },
+  {
+    moduleId: "habit",
+    label: "打卡",
+    errorSlot: "focus",
+    order: 80,
+    load: async ({ supabase, userId, dateKey }) => {
+      const overview = await listCheckins(supabase, userId, dateKey)
+      if (overview.items.length === 0) return []
+      return [
+        {
+          id: `habit-${dateKey}`,
+          moduleId: "habit",
+          kind: "habit-summary",
+          slot: "focus",
+          order: 80,
+          items: overview.items.map((item) => ({
+            id: item.id,
+            name: item.name,
+            periodValue: item.periodValue,
+            targetValue: item.targetValue,
+            unitCode: item.unitCode,
+            goalRule: item.goalRule,
+            periodState: item.periodState,
+            cycleKind: item.cycleKind,
+            stepValue: item.stepValue,
+            thresholdValue: item.thresholdValue,
+          })),
+        },
+      ]
+    },
   },
 ]
 
