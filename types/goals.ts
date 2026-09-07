@@ -26,7 +26,12 @@ export type SaveGoalRequest = {
   endsOn: string
   checkinIds?: string[]
 }
-export type UpdateGoalProgressRequest = { value: number; note?: string; recordedOn: string }
+export type UpdateGoalProgressRequest = {
+  value: number
+  note?: string
+  recordedOn: string
+  clientEventId?: string
+}
 export type GoalProgressEntry = {
   id: string
   value: number

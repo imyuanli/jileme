@@ -163,32 +163,14 @@ export async function updateGoalProgress(
   id: string,
   input: UpdateGoalProgressRequest
 ) {
-  const { data: goal, error: goalError } = await supabase
-    .from("goals")
-    .select("target_value")
-    .eq("id", id)
-    .eq("user_id", userId)
-    .single()
-  if (goalError || !goal) throw new Error("目标不存在")
-  const value = Math.max(0, input.value)
-  const { error } = await supabase.from("goal_progress_entries").insert({
-    goal_id: id,
-    user_id: userId,
-    value,
-    note: input.note?.trim() ?? "",
-    recorded_on: input.recordedOn,
+  const { error } = await supabase.rpc("set_goal_progress", {
+    p_goal_id: id,
+    p_value: Math.max(0, input.value),
+    p_note: input.note?.trim() ?? "",
+    p_recorded_on: input.recordedOn,
+    p_client_event_id: input.clientEventId ?? undefined,
   })
-  if (error) throw error
-  const { error: updateError } = await supabase
-    .from("goals")
-    .update({
-      current_value: value,
-      status: value >= Number(goal.target_value) ? "completed" : "active",
-      updated_at: new Date().toISOString(),
-    })
-    .eq("id", id)
-    .eq("user_id", userId)
-  if (updateError) throw updateError
+  if (error) throw new Error(error.code === "42501" ? "目标不存在" : "更新目标进度失败")
 }
 
 export async function getGoalHistory(supabase: SupabaseClient, userId: string, id: string) {

@@ -146,6 +146,7 @@ export async function createAccountingTransaction(
       p_occurred_on: input.occurredOn,
       p_use_quick_defaults: input.ledgerSelection.mode === "quick-defaults",
       p_ledger_ids: explicitLedgerIds,
+      p_client_event_id: input.clientEventId ?? undefined,
     })
     .single()
 

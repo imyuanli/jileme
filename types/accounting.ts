@@ -41,6 +41,7 @@ export type CreateAccountingTransactionRequest = {
   note: string
   occurredOn: string
   ledgerSelection: AccountingLedgerSelection
+  clientEventId?: string
 }
 
 export type CreateAccountingTransactionResponse = AccountingTransaction
