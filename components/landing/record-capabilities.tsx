@@ -1,111 +1,83 @@
 import type { LucideIcon } from "lucide-react"
 import {
+  ArchiveIcon,
   BadgeCheckIcon,
   CalendarClockIcon,
+  ContactRoundIcon,
+  FeatherIcon,
+  HeartIcon,
+  ListChecksIcon,
   NotebookPenIcon,
   ReceiptTextIcon,
+  ScrollTextIcon,
+  ShapesIcon,
   StickyNoteIcon,
   TargetIcon,
+  WalletCardsIcon,
 } from "lucide-react"
 
 import { LandingSectionHeading } from "@/components/landing/landing-section-heading"
 import { RecordIcon } from "@/components/landing/record-icon"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { SUB_APPS, type SubAppDefinition } from "@/lib/seo-content"
 
-type RecordCapability = {
-  description: string
-  icon: LucideIcon
-  name: string
-  number: string
-  variant: "outline" | "primary" | "secondary" | "soft"
+const icons: Record<SubAppDefinition["id"], LucideIcon> = {
+  accounting: ReceiptTextIcon,
+  archives: ArchiveIcon,
+  assets: WalletCardsIcon,
+  diary: NotebookPenIcon,
+  essay: FeatherIcon,
+  goals: TargetIcon,
+  habit: BadgeCheckIcon,
+  memo: StickyNoteIcon,
+  mood: HeartIcon,
+  notes: ScrollTextIcon,
+  records: ShapesIcon,
+  relationships: ContactRoundIcon,
+  schedule: CalendarClockIcon,
+  todo: ListChecksIcon,
 }
-
-const capabilities: RecordCapability[] = [
-  {
-    number: "01",
-    name: "记账",
-    description: "看见每天的钱花在了哪里。",
-    icon: ReceiptTextIcon,
-    variant: "outline",
-  },
-  {
-    number: "02",
-    name: "日记",
-    description: "留下今天发生的事与当时的心情。",
-    icon: NotebookPenIcon,
-    variant: "primary",
-  },
-  {
-    number: "03",
-    name: "目标",
-    description: "把想去的地方拆成一步一步。",
-    icon: TargetIcon,
-    variant: "soft",
-  },
-  {
-    number: "04",
-    name: "打卡",
-    description: "让每一次坚持都留下痕迹。",
-    icon: BadgeCheckIcon,
-    variant: "outline",
-  },
-  {
-    number: "05",
-    name: "日程",
-    description: "不错过那些值得记住的时刻。",
-    icon: CalendarClockIcon,
-    variant: "soft",
-  },
-  {
-    number: "06",
-    name: "笔记",
-    description: "先接住一闪而过的念头。",
-    icon: StickyNoteIcon,
-    variant: "secondary",
-  },
-]
 
 export function RecordCapabilities() {
   return (
     <section
-      id="records"
-      aria-labelledby="records-title"
+      id="sub-apps"
+      aria-labelledby="sub-apps-title"
       className="flex scroll-mt-8 flex-col gap-10 py-16"
     >
       <LandingSectionHeading
-        id="records-title"
-        title="记录方式"
-        description="生活不只一种记录方式。重要的不是把它变成数据，而是在需要回头时，仍能找到当时的自己。"
+        id="sub-apps-title"
+        title="生活子 App"
+        description="每个子 App 都有清楚的用途，又可以按需开启或关闭。只留下你真正需要的生活功能。"
       />
 
-      <div className="grid gap-6 md:grid-cols-2">
-        {capabilities.map((capability) => {
-          const Icon = capability.icon
-          const iconTone =
-            capability.variant === "primary"
-              ? "on-brand"
-              : capability.variant === "secondary"
-                ? "inverse"
-                : "brand"
+      <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
+        {SUB_APPS.map((subApp, index) => {
+          const Icon = icons[subApp.id]
+          const variant = index === 0 ? "primary" : index === 7 ? "secondary" : "outline"
+          const iconTone = variant === "primary" ? "on-brand" : variant === "secondary" ? "inverse" : "brand"
 
           return (
-            <Card key={capability.name} variant={capability.variant} className="min-h-56">
+            <Card key={subApp.id} variant={variant} className="min-h-64">
               <CardHeader>
-                <div className="font-mono text-xs tracking-wider opacity-55">
-                  {capability.number}
-                </div>
-                <CardTitle className="mt-2" role="heading" aria-level={3}>
-                  <Badge variant={capability.variant === "primary" ? "secondary" : "default"}>
-                    {capability.name}
+                <div className="flex items-start justify-between gap-4">
+                  <RecordIcon icon={Icon} size="md" tone={iconTone} />
+                  <Badge variant={variant === "primary" ? "secondary" : "outline"}>
+                    {subApp.status}
                   </Badge>
+                </div>
+                <CardTitle className="mt-4 text-xl" role="heading" aria-level={3}>
+                  {subApp.name}
                 </CardTitle>
-                <CardDescription className="mt-2 max-w-sm">
-                  {capability.description}
-                </CardDescription>
+                <CardDescription className="mt-2 max-w-sm">{subApp.description}</CardDescription>
               </CardHeader>
-              <CardContent className="mt-auto items-end">
-                <RecordIcon icon={Icon} size="lg" tone={iconTone} />
+              <CardContent className="mt-auto flex flex-wrap gap-2">
+                {subApp.examples.map((example) => (
+                  <Badge key={example} variant={variant === "secondary" ? "secondary" : "outline"}>
+                    {example}
+                  </Badge>
+                ))}
               </CardContent>
             </Card>
           )

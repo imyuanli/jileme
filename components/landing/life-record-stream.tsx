@@ -1,9 +1,10 @@
 import {
-  BadgeCheckIcon,
-  CalendarClockIcon,
+  CatIcon,
+  ContactRoundIcon,
+  DumbbellIcon,
+  LaptopIcon,
   NotebookPenIcon,
   ReceiptTextIcon,
-  TargetIcon,
 } from "lucide-react"
 
 import { LandingSectionHeading } from "@/components/landing/landing-section-heading"
@@ -16,21 +17,21 @@ const moments = [
     period: "上午",
     records: [
       { label: "早餐", detail: "支出 ¥18", icon: ReceiptTextIcon },
-      { label: "今日目标", detail: "完成首页线框稿", icon: TargetIcon },
+      { label: "睡眠记录", detail: "昨晚睡了 7 小时", icon: NotebookPenIcon },
     ],
   },
   {
     period: "下午",
     records: [
-      { label: "随手记", detail: "风里开始有一点秋天的味道。", icon: NotebookPenIcon },
-      { label: "日程", detail: "18:30 去公园散步", icon: CalendarClockIcon },
+      { label: "健身记录", detail: "力量训练 45 分钟", icon: DumbbellIcon },
+      { label: "小猫档案", detail: "完成本月驱虫", icon: CatIcon },
     ],
   },
   {
     period: "晚上",
     records: [
-      { label: "打卡", detail: "跑步 3 公里", icon: BadgeCheckIcon },
-      { label: "日记", detail: "今天做成了一件惦记很久的事。", icon: NotebookPenIcon },
+      { label: "资产", detail: "添加一台新电脑", icon: LaptopIcon },
+      { label: "人际", detail: "记下朋友的生日", icon: ContactRoundIcon },
     ],
   },
 ]
@@ -45,7 +46,7 @@ export function LifeRecordStream() {
       <LandingSectionHeading
         id="timeline-title"
         title="生活轨迹"
-        description="一天会留下很多种痕迹。它们不必整齐，却可以在同一个地方被好好保存。"
+        description="多个子 App 各自管理不同信息，小记把已经开启的部分连接成属于你的生活轨迹。"
       />
 
       <Card variant="secondary" className="[--card-spacing:--spacing(5)]">
@@ -55,7 +56,7 @@ export function LifeRecordStream() {
             一天，会留下很多种痕迹。
           </CardTitle>
           <CardDescription className="max-w-2xl">
-            从早上的一笔花费，到夜里的几句话，记录让普通的一天有了可以回看的轮廓。
+            账目、睡眠、健身、档案、资产和人际各归其位，需要时又能一起回看。
           </CardDescription>
         </CardHeader>
         <CardContent>

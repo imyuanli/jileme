@@ -7,23 +7,23 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 const journey = [
   {
     number: "01",
-    title: "记下一刻",
-    description: "一笔花费、一段心情、一个念头，先把它留下来。",
+    title: "打开需要的子 App",
+    description: "在我的设置中开启需要的功能，关闭不适合自己的部分。",
   },
   {
     number: "02",
-    title: "放回位置",
-    description: "不同记录回到各自模块，需要时更容易找到。",
+    title: "告诉小记或手动填写",
+    description: "用自然语言快速表达，也可以进入子 App 精确创建和修改。",
   },
   {
     number: "03",
-    title: "连成一天",
-    description: "账目、日记、目标与日程，在同一条时间线上相遇。",
+    title: "回到对应的子 App",
+    description: "账目、心情、记录和档案各归其位，列表与详情保持清楚。",
   },
   {
     number: "04",
     title: "回看生活",
-    description: "从零散记录里，看见习惯、变化和走过的路。",
+    description: "从已经开启的子 App 中查询历史，慢慢看见生活的变化。",
   },
 ]
 
@@ -36,8 +36,8 @@ export function RecordJourney() {
     >
       <LandingSectionHeading
         id="journey-title"
-        title="怎么记录"
-        description="不用一开始就整理好人生。先留下此刻，再让一条条记录慢慢长成自己的生活轨迹。"
+        title="按你的方式组合"
+        description="子 App 的开关同时决定个人工作台和小记 Agent 的能力范围。需要什么就打开什么，记录不必变得臃肿。"
       />
 
       <ol className="flex flex-col gap-5">

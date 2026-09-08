@@ -2,7 +2,7 @@ import { ImageResponse } from "next/og"
 
 import { SITE_DESCRIPTION, SITE_NAME } from "@/lib/site-config"
 
-export const alt = "记了么，把生活一件件记下来"
+export const alt = "记了么，可插拔的 AI 生活记录 Agent"
 export const size = {
   width: 1200,
   height: 630,
@@ -26,7 +26,7 @@ export default function OpenGraphImage() {
       <div style={{ display: "flex", fontSize: 34, fontWeight: 700 }}>{SITE_NAME}</div>
       <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
         <div style={{ display: "flex", fontSize: 72, fontWeight: 700, letterSpacing: -3 }}>
-          把生活，一件件记下来。
+          一个小记，连接你真正需要的生活。
         </div>
         <div style={{ color: "#55716a", display: "flex", fontSize: 28 }}>{SITE_DESCRIPTION}</div>
       </div>

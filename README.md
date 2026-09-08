@@ -1,14 +1,24 @@
 This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
 
+## 产品定位
+
+记了么由一个“小记 Agent”和多个可按需开启的生活子 App 组成。用户可以通过 AI
+对话或手动页面操作记账、日记、心情、日程、待办、打卡、目标、记录、档案、资产、
+人际、备忘、笔记与随笔等功能；小记只读取和操作用户已经开启的子 App。
+
+“记录”中的睡眠、健身、喝水等项目，以及“档案”中的宠物、植物等卡片，都是对应
+子 App 内的用户数据，不是新的子 App。
+
 ## SEO 与 GEO 配置
 
-生产环境请设置公开站点地址，供 canonical、Open Graph、sitemap 和结构化数据使用：
+生产环境使用 `https://www.jile.me` 作为 canonical、Open Graph、sitemap 和结构化数据地址。
+如需覆盖默认值，请设置：
 
 ```bash
-NEXT_PUBLIC_SITE_URL=https://your-domain.example
+NEXT_PUBLIC_SITE_URL=https://www.jile.me
 ```
 
-本地开发未设置时默认使用 `http://localhost:3000`。
+未设置时同样默认使用正式地址，避免生产部署意外输出 localhost canonical。
 
 ## Getting Started
 
@@ -24,7 +34,7 @@ pnpm dev
 bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open [http://localhost:3002](http://localhost:3002) with your browser to see the result.
 
 You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
 

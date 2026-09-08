@@ -2,7 +2,8 @@ import type { Metadata } from "next"
 import { Geist, Geist_Mono } from "next/font/google"
 import "./globals.css"
 import { TooltipProvider } from "@/components/ui/tooltip"
-import { SITE_DESCRIPTION, SITE_NAME, SITE_URL } from "@/lib/site-config"
+import { SITE_KEYWORDS } from "@/lib/seo-content"
+import { SITE_DESCRIPTION, SITE_NAME, SITE_TITLE, SITE_URL } from "@/lib/site-config"
 
 const fontSans = Geist({
   subsets: ["latin"],
@@ -16,16 +17,28 @@ const fontMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: {
-    default: "记了么｜把生活一件件记下来",
+    default: SITE_TITLE,
     template: "%s｜记了么",
   },
   metadataBase: SITE_URL,
   description: SITE_DESCRIPTION,
+  keywords: SITE_KEYWORDS,
   applicationName: SITE_NAME,
   authors: [{ name: SITE_NAME, url: SITE_URL }],
   creator: SITE_NAME,
   publisher: SITE_NAME,
   category: "lifestyle",
+  robots: {
+    index: true,
+    follow: true,
+    googleBot: {
+      index: true,
+      follow: true,
+      "max-image-preview": "large",
+      "max-snippet": -1,
+      "max-video-preview": -1,
+    },
+  },
 }
 
 export default function RootLayout({

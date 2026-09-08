@@ -9,7 +9,7 @@ import { getCurrentUser } from "@/lib/server/auth"
 export const metadata: Metadata = {
   robots: {
     index: false,
-    follow: false,
+    follow: true,
   },
 }
 

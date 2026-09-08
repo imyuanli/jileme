@@ -1,8 +1,10 @@
 import { ArrowRightIcon } from "lucide-react"
 import Link from "next/link"
 
+import { AiRecording } from "@/components/landing/ai-recording"
 import { LandingHero } from "@/components/landing/landing-hero"
 import { LifeRecordStream } from "@/components/landing/life-record-stream"
+import { ProductFaq } from "@/components/landing/product-faq"
 import { RecordCapabilities } from "@/components/landing/record-capabilities"
 import { RecordJourney } from "@/components/landing/record-journey"
 import { RecordOrbit } from "@/components/landing/record-orbit"
@@ -12,9 +14,10 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Separator } from "@/components/ui/separator"
 
 const navigation = [
-  { href: "#records", label: "记录方式" },
-  { href: "#journey", label: "怎么记录" },
-  { href: "#timeline", label: "生活轨迹" },
+  { href: "#xiaoji-ai", label: "小记 Agent" },
+  { href: "#sub-apps", label: "生活子 App" },
+  { href: "#journey", label: "按需启用" },
+  { href: "/features", label: "全部功能" },
 ]
 
 export function LandingPage() {
@@ -42,9 +45,11 @@ export function LandingPage() {
         </header>
 
         <LandingHero />
+        <AiRecording />
         <RecordCapabilities />
         <RecordJourney />
         <LifeRecordStream />
+        <ProductFaq />
 
         <section aria-labelledby="closing-title" className="py-16 sm:py-20">
           <Card variant="soft" className="grid items-center lg:grid-cols-[1fr_0.75fr]">
@@ -71,7 +76,12 @@ export function LandingPage() {
         <Separator />
         <footer className="flex flex-col gap-4 py-8 text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
           <Logo href="/" />
-          <p>记录生活，也看见生活。</p>
+          <div className="flex flex-col gap-3 sm:items-end">
+            <Link href="/features" className="text-foreground underline-offset-4 hover:underline">
+              查看小记 Agent 与全部生活子 App
+            </Link>
+            <p>需要什么，就打开什么。</p>
+          </div>
         </footer>
       </div>
     </main>
