@@ -503,11 +503,9 @@ export async function getAccountingLedgerSettings(
   ledgerId: string
 ): Promise<AccountingLedgerSettingsData> {
   const ledger = await getLedgerRow(supabase, ledgerId)
-  if (getRole(ledger, userId) !== "owner") {
-    throw new AccountingLedgerError("LEDGER_FORBIDDEN", "只有账本创建人可以进入设置")
-  }
+  const role = getRole(ledger, userId)
 
-  const [quickDefaults, budget, membersResult, inviteLinkResult] = await Promise.all([
+  const [quickDefaults, budget, membersResult] = await Promise.all([
     getQuickDefaultIds(supabase, userId),
     getLedgerBudget(supabase, ledgerId),
     supabase
@@ -515,15 +513,20 @@ export async function getAccountingLedgerSettings(
       .select("user_id,role,display_name")
       .eq("ledger_id", ledgerId)
       .order("joined_at"),
-    supabase
+  ])
+  if (membersResult.error) throw new Error("读取账本成员失败，请稍后再试")
+
+  let invitePath: string | null = null
+  if (role === "owner") {
+    const inviteLinkResult = await supabase
       .from("accounting_ledger_invite_links")
       .select("token")
       .eq("ledger_id", ledgerId)
-      .maybeSingle(),
-  ])
-  if (membersResult.error) throw new Error("读取账本成员失败，请稍后再试")
-  if (inviteLinkResult.error || !inviteLinkResult.data) {
-    throw new Error("读取邀请链接失败，请稍后再试")
+      .maybeSingle()
+    if (inviteLinkResult.error || !inviteLinkResult.data) {
+      throw new Error("读取邀请链接失败，请稍后再试")
+    }
+    invitePath = `/invite/accounting/${(inviteLinkResult.data as InviteLinkRow).token}`
   }
 
   const members: AccountingLedgerMember[] = [
@@ -545,12 +548,12 @@ export async function getAccountingLedgerSettings(
     ledger: {
       id: ledger.id,
       name: ledger.name,
-      role: "owner",
+      role,
       isQuickDefault: quickDefaults.has(ledger.id),
     },
     budget,
     members,
-    invitePath: `/invite/accounting/${(inviteLinkResult.data as InviteLinkRow).token}`,
+    invitePath,
   }
 }
 

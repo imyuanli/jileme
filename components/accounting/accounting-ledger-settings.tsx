@@ -168,7 +168,7 @@ export function AccountingLedgerSettings({ ledgerId }: { ledgerId: string }) {
   }
 
   async function handleCopyInvite() {
-    if (!data) return
+    if (!data?.invitePath) return
     const inviteUrl = new URL(data.invitePath, window.location.origin).toString()
     try {
       await navigator.clipboard.writeText(inviteUrl)
@@ -211,10 +211,11 @@ export function AccountingLedgerSettings({ ledgerId }: { ledgerId: string }) {
     )
   }
 
-  const inviteUrl =
-    typeof window === "undefined"
+  const inviteUrl = data.invitePath
+    ? typeof window === "undefined"
       ? data.invitePath
       : new URL(data.invitePath, window.location.origin).toString()
+    : ""
 
   return (
     <div>

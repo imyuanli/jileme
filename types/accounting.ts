@@ -34,6 +34,28 @@ export type AccountingOverview = {
   budget: AccountingBudgetStatus | null
 }
 
+export type AccountingAnalysisMonthSummary = {
+  month: string
+  incomeCents: number
+  expenseCents: number
+  balanceCents: number
+}
+
+export type AccountingAnalysisCategorySummary = {
+  category: string
+  amountCents: number
+  transactionCount: number
+  previousMonthAmountCents: number
+}
+
+export type AccountingAnalysis = {
+  month: string
+  summary: Omit<AccountingAnalysisMonthSummary, "month">
+  trend: AccountingAnalysisMonthSummary[]
+  categories: Record<AccountingType, AccountingAnalysisCategorySummary[]>
+  rankings: Record<AccountingType, AccountingTransaction[]>
+}
+
 export type CreateAccountingTransactionRequest = {
   type: AccountingType
   amountCents: number

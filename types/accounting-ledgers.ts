@@ -62,7 +62,7 @@ export type AccountingLedgerSettingsData = {
   ledger: Pick<AccountingLedgerDetail, "id" | "name" | "role" | "isQuickDefault">
   budget: AccountingBudgetStatus | null
   members: AccountingLedgerMember[]
-  invitePath: string
+  invitePath: string | null
 }
 
 export type CreateLedgerRequest = {

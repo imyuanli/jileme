@@ -63,6 +63,35 @@ export function mapAccountingTransaction(row: TransactionRow): AccountingTransac
 const TRANSACTION_SELECT =
   "id,type,amount_cents,category,note,occurred_on,created_at,accounting_transaction_ledgers(ledger_id,accounting_ledgers(id,name))"
 
+const ACCOUNTING_TRANSACTION_PAGE_SIZE = 1000
+
+async function getAccountingTransactionsForMonth(
+  supabase: SupabaseClient,
+  userId: string,
+  monthStart: string,
+  nextMonthStart: string
+) {
+  const transactions: TransactionRow[] = []
+
+  for (let from = 0; ; from += ACCOUNTING_TRANSACTION_PAGE_SIZE) {
+    const { data, error } = await supabase
+      .from("accounting_transactions")
+      .select(TRANSACTION_SELECT)
+      .eq("user_id", userId)
+      .gte("occurred_on", monthStart)
+      .lt("occurred_on", nextMonthStart)
+      .order("created_at", { ascending: false })
+      .order("id", { ascending: false })
+      .range(from, from + ACCOUNTING_TRANSACTION_PAGE_SIZE - 1)
+
+    if (error) throw new Error("读取账单失败，请稍后再试")
+
+    const page = data as TransactionRow[]
+    transactions.push(...page)
+    if (page.length < ACCOUNTING_TRANSACTION_PAGE_SIZE) return transactions
+  }
+}
+
 export async function getAccountingMonth(
   supabase: SupabaseClient,
   userId: string,
@@ -77,15 +106,8 @@ export async function getAccountingMonth(
     periodStarts.month,
   ].sort()[0]
 
-  const [transactionsResult, spendingResult, budgetResult] = await Promise.all([
-    supabase
-      .from("accounting_transactions")
-      .select(TRANSACTION_SELECT)
-      .eq("user_id", userId)
-      .gte("occurred_on", monthStart)
-      .lt("occurred_on", nextMonthStart)
-      .order("created_at", { ascending: false })
-      .limit(1000),
+  const [transactionRows, spendingResult, budgetResult] = await Promise.all([
+    getAccountingTransactionsForMonth(supabase, userId, monthStart, nextMonthStart),
     supabase
       .from("accounting_transactions")
       .select("amount_cents,occurred_on")
@@ -100,11 +122,11 @@ export async function getAccountingMonth(
       .maybeSingle(),
   ])
 
-  if (transactionsResult.error || spendingResult.error || budgetResult.error) {
+  if (spendingResult.error || budgetResult.error) {
     throw new Error("读取账单失败，请稍后再试")
   }
 
-  const transactions = (transactionsResult.data as TransactionRow[]).map(mapAccountingTransaction)
+  const transactions = transactionRows.map(mapAccountingTransaction)
   const spending = spendingResult.data as { amount_cents: number; occurred_on: string }[]
   const budgetRow = budgetResult.data as BudgetRow | null
   const budget: AccountingBudgetStatus | null = budgetRow
