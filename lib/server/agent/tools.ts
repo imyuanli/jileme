@@ -152,16 +152,11 @@ export async function executeAgentWriteTool({
   )
 }
 
-export function createAgentTools(
+function createAgentToolSet(
   supabase: SupabaseClient,
   userId: string,
-  context: { localDate: string; userText: string }
+  recordDateSchema: z.ZodType<string>
 ) {
-  const fixedRecordDate = getFixedRecordDate(context.userText, context.localDate)
-  const recordDateSchema = fixedRecordDate
-    ? z.literal(fixedRecordDate).describe(`本次记录日期只能是用户当地日期 ${fixedRecordDate}`)
-    : dateSchema.describe("根据用户当前消息中的明确日期填写 YYYY-MM-DD")
-
   return {
     listRecordOptions: tool({
       description:
@@ -204,6 +199,23 @@ export function createAgentTools(
       execute: (input, { toolCallId }) => executeGoalProgress(supabase, userId, input, toolCallId),
     }),
   }
+}
+
+export function createAgentTools(
+  supabase: SupabaseClient,
+  userId: string,
+  context: { localDate: string; userText: string }
+) {
+  const fixedRecordDate = getFixedRecordDate(context.userText, context.localDate)
+  const recordDateSchema: z.ZodType<string> = fixedRecordDate
+    ? z.literal(fixedRecordDate).describe(`本次记录日期只能是用户当地日期 ${fixedRecordDate}`)
+    : dateSchema.describe("根据用户当前消息中的明确日期填写 YYYY-MM-DD")
+
+  return createAgentToolSet(supabase, userId, recordDateSchema)
+}
+
+export function createAgentHistoryValidationTools(supabase: SupabaseClient, userId: string) {
+  return createAgentToolSet(supabase, userId, dateSchema)
 }
 
 export type AgentToolSet = ReturnType<typeof createAgentTools>

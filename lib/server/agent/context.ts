@@ -49,6 +49,13 @@ export async function loadAgentModelContext(
   return mergeStoredMessages(recent, pending).map((entry) => entry.message)
 }
 
+export function appendAgentModelMessage(
+  messages: AgentUIMessage[],
+  incoming: AgentUIMessage
+): AgentUIMessage[] {
+  return [...messages, incoming].slice(-RECENT_MESSAGE_COUNT)
+}
+
 export function messagesAsText(messages: AgentUIMessage[], limit = 8) {
   return messages
     .slice(-limit)

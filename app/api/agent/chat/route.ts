@@ -15,6 +15,7 @@ import {
 import { isDateKey } from "@/lib/date-key"
 import { badRequest, fail, unauthorized } from "@/lib/response"
 import {
+  appendAgentModelMessage,
   loadAgentModelContext,
   maybeCompactAgentContext,
   messagesAsText,
@@ -41,6 +42,7 @@ import {
   AGENT_READ_TOOLS,
   AGENT_RECORD_TOOLS,
   AGENT_WRITE_TOOL_APPROVAL,
+  createAgentHistoryValidationTools,
   createAgentTools,
   executeAgentWriteTool,
   isAgentWriteToolName,
@@ -394,6 +396,7 @@ export async function POST(request: Request) {
     let incoming = sanitizeAgentMessage(body.message)
     let scope: AgentScope
     let tools: ReturnType<typeof createAgentTools>
+    let previousContext: AgentUIMessage[] | undefined
 
     if (incoming.role === "user") {
       const text = getUserText(incoming)
@@ -405,7 +408,7 @@ export async function POST(request: Request) {
       if (knownScope) {
         scope = knownScope
       } else {
-        const previousContext = await loadAgentModelContext(supabase, conversation, user.id)
+        previousContext = await loadAgentModelContext(supabase, conversation, user.id)
         scope = await classifyAgentScope({
           input: text,
           recentContext: messagesAsText(previousContext),
@@ -455,13 +458,14 @@ export async function POST(request: Request) {
       })
     }
 
-    await saveAgentMessage(supabase, conversation.id, user.id, incoming, {
-      metadata: incoming.metadata,
-    })
-    const modelContext = await loadAgentModelContext(supabase, conversation, user.id)
+    previousContext ??= await loadAgentModelContext(supabase, conversation, user.id)
+    const modelContext = appendAgentModelMessage(previousContext, incoming)
     const validatedMessages = await validateUIMessages<AgentUIMessage>({
       messages: modelContext,
-      tools,
+      tools: createAgentHistoryValidationTools(supabase, user.id),
+    })
+    await saveAgentMessage(supabase, conversation.id, user.id, incoming, {
+      metadata: incoming.metadata,
     })
 
     if (scope === "out_of_scope" || scope === "safety_sensitive") {
