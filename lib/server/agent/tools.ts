@@ -34,40 +34,6 @@ const updateGoalProgressInputSchema = z.object({
   recordedOn: dateSchema,
 })
 
-const SIMPLE_RELATIVE_DATES = {
-  今天: 0,
-  今日: 0,
-  昨天: -1,
-  昨日: -1,
-  前天: -2,
-} as const
-
-const SIMPLE_RELATIVE_DATE_PATTERN = /今天|今日|昨天|昨日|前天/g
-const OTHER_DATE_REFERENCE_PATTERN =
-  /(?:\d{4}\s*[-/年]\s*\d{1,2}(?:\s*[-/月]\s*\d{1,2}\s*[日号]?)?|\d{1,2}\s*[-/]\s*\d{1,2}|\d{1,2}\s*月\s*\d{1,2}\s*[日号]?|\d{1,2}\s*[日号]|(?:上|这|本|下)?(?:周|星期|礼拜)(?:[一二三四五六日天1-7])?|(?:上|这|本|下)个?月|去年|今年|明年|大前天|明天|后天)/
-
-function shiftDateKey(value: string, days: number) {
-  const [year, month, day] = value.split("-").map(Number)
-  const date = new Date(Date.UTC(year, month - 1, day + days))
-  return [date.getUTCFullYear(), date.getUTCMonth() + 1, date.getUTCDate()]
-    .map((part, index) => (index === 0 ? String(part) : String(part).padStart(2, "0")))
-    .join("-")
-}
-
-function getFixedRecordDate(userText: string, localDate: string) {
-  if (OTHER_DATE_REFERENCE_PATTERN.test(userText)) return null
-
-  const offsets = new Set(
-    [...userText.matchAll(SIMPLE_RELATIVE_DATE_PATTERN)].map(
-      ([label]) => SIMPLE_RELATIVE_DATES[label as keyof typeof SIMPLE_RELATIVE_DATES]
-    )
-  )
-  if (offsets.size > 1) return null
-
-  const [offset = 0] = offsets
-  return shiftDateKey(localDate, offset)
-}
-
 export const AGENT_WRITE_TOOL_NAMES = [
   "createAccountingTransaction",
   "recordCheckin",
@@ -204,12 +170,13 @@ function createAgentToolSet(
 export function createAgentTools(
   supabase: SupabaseClient,
   userId: string,
-  context: { localDate: string; userText: string }
+  context: { recordDate: string | null }
 ) {
-  const fixedRecordDate = getFixedRecordDate(context.userText, context.localDate)
-  const recordDateSchema: z.ZodType<string> = fixedRecordDate
-    ? z.literal(fixedRecordDate).describe(`本次记录日期只能是用户当地日期 ${fixedRecordDate}`)
-    : dateSchema.describe("根据用户当前消息中的明确日期填写 YYYY-MM-DD")
+  const recordDateSchema: z.ZodType<string> = context.recordDate
+    ? z
+        .literal(context.recordDate)
+        .describe(`本次记录日期只能是服务端已解析的日期 ${context.recordDate}`)
+    : dateSchema.describe("仅在服务端已确定本次记录日期后填写 YYYY-MM-DD")
 
   return createAgentToolSet(supabase, userId, recordDateSchema)
 }

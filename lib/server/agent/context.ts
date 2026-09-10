@@ -85,6 +85,12 @@ export async function maybeCompactAgentContext(
   let compactCount = entries.length - KEEP_AFTER_COMPACTION
   const firstPendingIndex = entries.findIndex((entry) => entry.hasPendingApproval)
   if (firstPendingIndex >= 0) compactCount = Math.min(compactCount, firstPendingIndex)
+  const activeOperationIndex = conversation.activeOperation
+    ? entries.findIndex(
+        (entry) => entry.message.metadata?.operationId === conversation.activeOperation?.id
+      )
+    : -1
+  if (activeOperationIndex >= 0) compactCount = Math.min(compactCount, activeOperationIndex)
   if (compactCount < 8) return
 
   const compactedEntries = entries.slice(0, compactCount)

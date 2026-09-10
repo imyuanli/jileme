@@ -1,7 +1,9 @@
 import type { SupabaseClient } from "@supabase/supabase-js"
 import { isToolUIPart } from "ai"
 
+import { parseAgentActiveOperation } from "@/lib/server/agent/operation"
 import type {
+  AgentActiveOperation,
   AgentConversationSummary,
   AgentHistoryPage,
   AgentMessageMetadata,
@@ -12,6 +14,8 @@ export type AgentConversation = {
   id: string
   contextSummary: AgentConversationSummary | null
   summaryThroughPosition: number
+  activeOperation: AgentActiveOperation | null
+  activeOperationVersion: number
 }
 
 export type StoredAgentMessage = {
@@ -25,6 +29,8 @@ type ConversationRow = {
   id: string
   context_summary: AgentConversationSummary | Record<string, never>
   summary_through_position: number
+  active_operation: unknown
+  active_operation_version: number
 }
 
 type MessageRow = {
@@ -42,10 +48,16 @@ function hasSummary(value: ConversationRow["context_summary"]): value is AgentCo
 }
 
 function mapConversation(row: ConversationRow): AgentConversation {
+  const activeOperation = parseAgentActiveOperation(row.active_operation)
+  if (row.active_operation && !activeOperation) {
+    console.warn("[agent/history] ignored invalid or expired active operation")
+  }
   return {
     id: row.id,
     contextSummary: hasSummary(row.context_summary) ? row.context_summary : null,
     summaryThroughPosition: Number(row.summary_through_position),
+    activeOperation,
+    activeOperationVersion: Number(row.active_operation_version),
   }
 }
 
@@ -101,6 +113,7 @@ export function sanitizeAgentMessage(message: AgentUIMessage): AgentUIMessage {
     ? {
         scope: message.metadata.scope,
         createdAt: message.metadata.createdAt,
+        operationId: message.metadata.operationId,
       }
     : undefined
 
@@ -123,7 +136,7 @@ export async function getOrCreateAgentConversation(
   const { data, error } = await supabase
     .from("agent_conversations")
     .upsert({ user_id: userId }, { onConflict: "user_id" })
-    .select("id,context_summary,summary_through_position")
+    .select("id,context_summary,summary_through_position,active_operation,active_operation_version")
     .single()
 
   if (error || !data) throw new Error("初始化聊天失败")
@@ -391,6 +404,26 @@ export async function updateAgentSummary(
     .eq("id", conversationId)
     .eq("user_id", userId)
   if (error) throw new Error("保存聊天摘要失败")
+}
+
+export async function saveAgentActiveOperation(
+  supabase: SupabaseClient,
+  conversationId: string,
+  expectedVersion: number,
+  activeOperation: AgentActiveOperation | null
+) {
+  const { data, error } = await supabase.rpc("set_agent_active_operation", {
+    p_conversation_id: conversationId,
+    p_expected_version: expectedVersion,
+    p_active_operation: activeOperation,
+  })
+  if (error) throw new Error("保存当前记录状态失败", { cause: error })
+  if (data === null) return null
+  const nextVersion = typeof data === "number" ? data : Number(data)
+  if (!Number.isSafeInteger(nextVersion) || nextVersion < 0) {
+    throw new Error("当前记录状态版本无效")
+  }
+  return nextVersion
 }
 
 export async function addAgentUsage(

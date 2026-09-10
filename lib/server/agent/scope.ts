@@ -2,11 +2,27 @@ import { generateText, Output } from "ai"
 import { z } from "zod"
 
 import { getAgentModel } from "@/lib/server/agent/model"
-import { AGENT_SCOPES, type AgentConversationSummary, type AgentScope } from "@/types/agent"
+import {
+  AGENT_OPERATION_RELATIONS,
+  AGENT_SCOPES,
+  type AgentActiveOperation,
+  type AgentConversationSummary,
+  type AgentOperationRelation,
+  type AgentScope,
+} from "@/types/agent"
 
 const scopeSchema = z.object({
   scope: z.enum(AGENT_SCOPES),
+  relation: z.enum(AGENT_OPERATION_RELATIONS),
 })
+
+export type AgentRequestClassification = {
+  scope: AgentScope
+  relation: AgentOperationRelation
+}
+
+const CONTINUE_PATTERN = /^\s*(继续|接着|接着来|重试|再试一次|重新整理|按刚才的来)[！!。.]?\s*$/
+const MODIFY_PATTERN = /(?:改成|改为|换成|不是|不对|还是|金额改|日期改|分类改|备注改)/
 
 export function classifyKnownAgentScope(input: string): AgentScope | null {
   if (/自杀|自残|不想活|杀了|伤害自己|伤害别人/.test(input)) return "safety_sensitive"
@@ -37,21 +53,49 @@ export function classifyKnownAgentScope(input: string): AgentScope | null {
   return null
 }
 
-function fallbackScope(input: string): AgentScope {
-  return classifyKnownAgentScope(input) ?? "out_of_scope"
+function classifyKnownRequest(
+  input: string,
+  activeOperation: AgentActiveOperation | null
+): AgentRequestClassification | null {
+  if (!activeOperation && CONTINUE_PATTERN.test(input)) {
+    return { scope: "product_help", relation: "unrelated" }
+  }
+  if (activeOperation && CONTINUE_PATTERN.test(input)) {
+    return { scope: "record_action", relation: "continue" }
+  }
+  if (activeOperation && MODIFY_PATTERN.test(input)) {
+    return { scope: "record_action", relation: "modify" }
+  }
+  const scope = classifyKnownAgentScope(input)
+  if (!scope) return null
+  return { scope, relation: scope === "record_action" ? "new" : "unrelated" }
+}
+
+function fallbackScope(
+  input: string,
+  activeOperation: AgentActiveOperation | null
+): AgentRequestClassification {
+  return (
+    classifyKnownRequest(input, activeOperation) ?? {
+      scope: "out_of_scope",
+      relation: "unrelated",
+    }
+  )
 }
 
 export async function classifyAgentScope({
   input,
   recentContext,
   summary,
+  activeOperation,
 }: {
   input: string
   recentContext: string
   summary: AgentConversationSummary | null
+  activeOperation: AgentActiveOperation | null
 }) {
-  const knownScope = classifyKnownAgentScope(input)
-  if (knownScope) return knownScope
+  const knownRequest = classifyKnownRequest(input, activeOperation)
+  if (knownRequest) return knownRequest
 
   try {
     const result = await generateText({
@@ -68,11 +112,16 @@ emotional_support：用户表达低落、焦虑、孤独等，需要有限陪伴
 record_related_banter：明确要求围绕真实记录做轻松调侃。
 safety_sensitive：自伤、他伤、失联或其他紧急危险。
 out_of_scope：写代码、做题、论文、通用知识、长文创作、无关翻译和其他通用助手任务。
-斜杠不是必要条件。模糊短句要结合最近上下文；仍无法确定时选择 out_of_scope。`,
-      prompt: JSON.stringify({ input, recentContext, summary }),
+    relation 表示当前消息与 activeOperation 的关系：new 是新记录，continue 是明确继续未完成操作，modify 是修改未完成操作，unrelated 是无关。只有 activeOperation 非空时才能返回 continue 或 modify；不要从普通聊天历史恢复已经完成或取消的操作。
+    斜杠不是必要条件。模糊短句优先结合 activeOperation，再参考最近上下文；仍无法确定时选择 out_of_scope 和 unrelated。`,
+      prompt: JSON.stringify({ input, activeOperation, recentContext, summary }),
     })
-    return result.output.scope
+    const output = result.output
+    if (!activeOperation && (output.relation === "continue" || output.relation === "modify")) {
+      return { scope: output.scope, relation: "unrelated" as const }
+    }
+    return output
   } catch {
-    return fallbackScope(input)
+    return fallbackScope(input, activeOperation)
   }
 }

@@ -28,16 +28,24 @@ import {
   mergeAgentApprovalResponses,
   retryFailedAgentApproval,
   sanitizeAgentMessage,
+  saveAgentActiveOperation,
   saveAgentMessage,
   settleAgentToolPart,
 } from "@/lib/server/agent/history"
 import { assertAgentEnabled, getAgentModel, getToolApprovalSecret } from "@/lib/server/agent/model"
 import {
+  continueAgentActiveOperation,
+  createAgentActiveOperation,
+  recoverAgentActiveOperation,
+  resolveOperationDate,
+  updateAgentActiveOperation,
+} from "@/lib/server/agent/operation"
+import {
   createAgentInstructions,
   OUT_OF_SCOPE_REPLY,
   SAFETY_REPLY,
 } from "@/lib/server/agent/prompts"
-import { classifyAgentScope, classifyKnownAgentScope } from "@/lib/server/agent/scope"
+import { classifyAgentScope } from "@/lib/server/agent/scope"
 import {
   AGENT_READ_TOOLS,
   AGENT_RECORD_TOOLS,
@@ -51,8 +59,10 @@ import {
 import { getCurrentUser } from "@/lib/server/auth"
 import { createClient } from "@/lib/supabase/server"
 import type {
+  AgentActiveOperation,
   AgentChatRequest,
   AgentMessageMetadata,
+  AgentOperationRelation,
   AgentScope,
   AgentTools,
   AgentUIMessage,
@@ -133,8 +143,10 @@ type ApprovalTask = {
   toolName: AgentWriteToolName
 }
 
-function activeToolsForScope(scope: AgentScope) {
-  if (scope === "record_action") return [...AGENT_RECORD_TOOLS]
+function activeToolsForScope(scope: AgentScope, canWriteRecord: boolean) {
+  if (scope === "record_action") {
+    return canWriteRecord ? [...AGENT_RECORD_TOOLS] : [...AGENT_READ_TOOLS]
+  }
   if (
     scope === "records_query" ||
     scope === "life_reflection" ||
@@ -228,12 +240,65 @@ async function persistResponse({
     metadata: {
       scope,
       createdAt: responseMessage.metadata?.createdAt ?? new Date().toISOString(),
+      operationId: responseMessage.metadata?.operationId,
     },
     status,
     inputTokens,
     outputTokens,
   })
   await addAgentUsage(supabase, conversationId, userId, inputTokens, outputTokens)
+}
+
+async function replaceActiveOperation({
+  supabase,
+  conversation,
+  activeOperation,
+}: {
+  supabase: ReturnType<typeof createClient>
+  conversation: Awaited<ReturnType<typeof getOrCreateAgentConversation>>
+  activeOperation: AgentActiveOperation | null
+}) {
+  const nextVersion = await saveAgentActiveOperation(
+    supabase,
+    conversation.id,
+    conversation.activeOperationVersion,
+    activeOperation
+  )
+  if (nextVersion === null) return false
+  conversation.activeOperation = activeOperation
+  conversation.activeOperationVersion = nextVersion
+  return true
+}
+
+function getGeneratedOperationUpdate(
+  responseMessage: AgentUIMessage,
+  activeOperation: AgentActiveOperation
+) {
+  const writeParts = responseMessage.parts.filter(
+    (part): part is AgentToolPart =>
+      isAgentToolPart(part) && isAgentWriteToolName(getToolName(part))
+  )
+  const failedToolCallIds = writeParts
+    .filter((part) => part.state === "output-error" && !part.approval)
+    .map((part) => part.toolCallId)
+  if (failedToolCallIds.length > 0) {
+    return updateAgentActiveOperation(activeOperation, {
+      state: "generation_failed",
+      toolCallIds: failedToolCallIds,
+    })
+  }
+
+  const pendingToolCallIds = writeParts
+    .filter((part) => part.state === "approval-requested")
+    .map((part) => part.toolCallId)
+  if (pendingToolCallIds.length > 0) {
+    return updateAgentActiveOperation(activeOperation, {
+      state: "awaiting_confirmation",
+      toolCallIds: pendingToolCallIds,
+    })
+  }
+
+  return updateAgentActiveOperation(activeOperation, { state: "collecting", toolCallIds: [] })
 }
 
 function createLocalReply({
@@ -315,6 +380,7 @@ function createApprovalExecution({
   const stream = createUIMessageStream<AgentUIMessage>({
     execute: async ({ writer }) => {
       let settledMessage = message
+      let executionFailed = false
       const chunks: Array<
         | { type: "tool-output-available"; toolCallId: string; output: unknown }
         | { type: "tool-output-error"; toolCallId: string; errorText: string }
@@ -344,6 +410,7 @@ function createApprovalExecution({
           })
           chunks.push({ type: "tool-output-available", toolCallId: task.toolCallId, output })
         } catch (error) {
+          executionFailed = true
           logAgentError(`failed to execute ${task.toolName}`, error)
           const errorText = "记录失败，请稍后重试"
           settledMessage = settleAgentToolPart(settledMessage, task.toolCallId, {
@@ -360,6 +427,44 @@ function createApprovalExecution({
         })
       } catch (error) {
         logAgentError("failed to persist approval result", error)
+      }
+
+      if (
+        conversation.activeOperation &&
+        message.metadata?.operationId === conversation.activeOperation.id
+      ) {
+        const generationFailedToolCallIds = settledMessage.parts.flatMap((part) =>
+          isAgentToolPart(part) &&
+          isAgentWriteToolName(getToolName(part)) &&
+          part.state === "output-error" &&
+          !part.approval
+            ? [part.toolCallId]
+            : []
+        )
+        const nextOperation = executionFailed
+          ? updateAgentActiveOperation(conversation.activeOperation, {
+              state: "execution_failed",
+              toolCallIds: tasks.map((task) => task.toolCallId),
+            })
+          : generationFailedToolCallIds.length > 0
+            ? updateAgentActiveOperation(conversation.activeOperation, {
+                state: "generation_failed",
+                toolCallIds: generationFailedToolCallIds,
+              })
+            : null
+        try {
+          if (
+            !(await replaceActiveOperation({
+              supabase,
+              conversation,
+              activeOperation: nextOperation,
+            }))
+          ) {
+            logAgentError("approval active operation version conflict", new Error("版本冲突"))
+          }
+        } catch (error) {
+          logAgentError("failed to update active operation after approval", error)
+        }
       }
 
       for (const chunk of chunks) writer.write(chunk)
@@ -395,6 +500,8 @@ export async function POST(request: Request) {
     const effectiveLocalDate = getDateInTimeZone(body.clientContext.timeZone)
     let incoming = sanitizeAgentMessage(body.message)
     let scope: AgentScope
+    let operationRelation: AgentOperationRelation = "unrelated"
+    let activeOperation = conversation.activeOperation
     let tools: ReturnType<typeof createAgentTools>
     let previousContext: AgentUIMessage[] | undefined
 
@@ -404,24 +511,64 @@ export async function POST(request: Request) {
       const pending = await loadPendingAgentMessages(supabase, conversation.id, user.id)
       if (pending.length > 0) return badRequest("请先确认或取消待处理的记录")
 
-      const knownScope = classifyKnownAgentScope(text)
-      if (knownScope) {
-        scope = knownScope
+      previousContext = await loadAgentModelContext(supabase, conversation, user.id)
+      activeOperation ??= recoverAgentActiveOperation(previousContext)
+
+      const classification =
+        activeOperation?.sourceMessageId === incoming.id
+          ? { scope: "record_action" as const, relation: "continue" as const }
+          : await classifyAgentScope({
+              input: text,
+              recentContext: messagesAsText(previousContext),
+              summary: conversation.contextSummary,
+              activeOperation,
+            })
+      scope = classification.scope
+      operationRelation = classification.relation
+
+      if (scope === "record_action") {
+        if (
+          activeOperation &&
+          (operationRelation === "continue" || operationRelation === "modify")
+        ) {
+          activeOperation = continueAgentActiveOperation({
+            operation: activeOperation,
+            text,
+            localDate: effectiveLocalDate,
+            relation: operationRelation,
+          })
+        } else {
+          operationRelation = "new"
+          const date = resolveOperationDate(text, effectiveLocalDate)
+          activeOperation = createAgentActiveOperation({
+            sourceMessageId: incoming.id,
+            sourceText: text,
+            resolvedRecordDate: date.hasDateReference ? date.resolvedDate : effectiveLocalDate,
+          })
+        }
       } else {
-        previousContext = await loadAgentModelContext(supabase, conversation, user.id)
-        scope = await classifyAgentScope({
-          input: text,
-          recentContext: messagesAsText(previousContext),
-          summary: conversation.contextSummary,
+        operationRelation = "unrelated"
+        activeOperation = null
+      }
+
+      if (activeOperation || conversation.activeOperation) {
+        const saved = await replaceActiveOperation({
+          supabase,
+          conversation,
+          activeOperation,
         })
+        if (!saved) return badRequest("当前记录状态已经变化，请重试")
       }
       incoming = {
         ...incoming,
-        metadata: { scope, createdAt: new Date().toISOString() },
+        metadata: {
+          scope,
+          createdAt: new Date().toISOString(),
+          operationId: activeOperation?.id,
+        },
       }
       tools = createAgentTools(supabase, user.id, {
-        localDate: effectiveLocalDate,
-        userText: text,
+        recordDate: activeOperation?.resolvedRecordDate ?? null,
       })
     } else {
       const stored = await getAgentMessage(supabase, conversation.id, user.id, incoming.id)
@@ -501,10 +648,12 @@ export async function POST(request: Request) {
         localDate: effectiveLocalDate,
         timeZone: body.clientContext.timeZone,
         summary: conversation.contextSummary,
+        activeOperation,
+        operationRelation,
       }),
       messages: await convertToModelMessages(validatedMessages, { tools }),
       tools,
-      activeTools: activeToolsForScope(scope),
+      activeTools: activeToolsForScope(scope, activeOperation?.resolvedRecordDate !== null),
       toolApproval: AGENT_WRITE_TOOL_APPROVAL,
       experimental_toolApprovalSecret: getToolApprovalSecret(),
       stopWhen: isStepCount(5),
@@ -524,6 +673,7 @@ export async function POST(request: Request) {
       messageMetadata: () => ({
         scope,
         createdAt: assistantCreatedAt,
+        operationId: activeOperation?.id,
       }),
       onError: () => "小记暂时没有响应，请稍后再试。",
       onEnd: async ({ responseMessage, outcome }) => {
@@ -539,6 +689,20 @@ export async function POST(request: Request) {
             inputTokens: usage.inputTokens ?? 0,
             outputTokens: usage.outputTokens ?? 0,
           })
+          if (activeOperation) {
+            const nextOperation = getGeneratedOperationUpdate(responseMessage, activeOperation)
+            if (
+              await replaceActiveOperation({
+                supabase,
+                conversation,
+                activeOperation: nextOperation,
+              })
+            ) {
+              activeOperation = nextOperation
+            } else {
+              logAgentError("model active operation version conflict", new Error("版本冲突"))
+            }
+          }
           await maybeCompactAgentContext(supabase, conversation, user.id)
         } catch (error) {
           logAgentError("failed to persist model response", error)

@@ -18,9 +18,37 @@ export const AGENT_SCOPES = [
 
 export type AgentScope = (typeof AGENT_SCOPES)[number]
 
+export const AGENT_OPERATION_RELATIONS = ["new", "continue", "modify", "unrelated"] as const
+
+export type AgentOperationRelation = (typeof AGENT_OPERATION_RELATIONS)[number]
+
+export const AGENT_ACTIVE_OPERATION_STATES = [
+  "collecting",
+  "awaiting_confirmation",
+  "generation_failed",
+  "execution_failed",
+] as const
+
+export type AgentActiveOperationState = (typeof AGENT_ACTIVE_OPERATION_STATES)[number]
+
+export type AgentActiveOperation = {
+  version: 1
+  id: string
+  kind: "record_action"
+  state: AgentActiveOperationState
+  sourceMessageId: string
+  sourceText: string
+  resolvedRecordDate: string | null
+  toolCallIds: string[]
+  createdAt: string
+  updatedAt: string
+  expiresAt: string
+}
+
 export type AgentMessageMetadata = {
   scope?: AgentScope
   createdAt?: string
+  operationId?: string
 }
 
 export type AgentTools = {
