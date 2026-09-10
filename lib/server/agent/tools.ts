@@ -34,6 +34,40 @@ const updateGoalProgressInputSchema = z.object({
   recordedOn: dateSchema,
 })
 
+const SIMPLE_RELATIVE_DATES = {
+  今天: 0,
+  今日: 0,
+  昨天: -1,
+  昨日: -1,
+  前天: -2,
+} as const
+
+const SIMPLE_RELATIVE_DATE_PATTERN = /今天|今日|昨天|昨日|前天/g
+const OTHER_DATE_REFERENCE_PATTERN =
+  /(?:\d{4}\s*[-/年]\s*\d{1,2}(?:\s*[-/月]\s*\d{1,2}\s*[日号]?)?|\d{1,2}\s*[-/]\s*\d{1,2}|\d{1,2}\s*月\s*\d{1,2}\s*[日号]?|\d{1,2}\s*[日号]|(?:上|这|本|下)?(?:周|星期|礼拜)(?:[一二三四五六日天1-7])?|(?:上|这|本|下)个?月|去年|今年|明年|大前天|明天|后天)/
+
+function shiftDateKey(value: string, days: number) {
+  const [year, month, day] = value.split("-").map(Number)
+  const date = new Date(Date.UTC(year, month - 1, day + days))
+  return [date.getUTCFullYear(), date.getUTCMonth() + 1, date.getUTCDate()]
+    .map((part, index) => (index === 0 ? String(part) : String(part).padStart(2, "0")))
+    .join("-")
+}
+
+function getFixedRecordDate(userText: string, localDate: string) {
+  if (OTHER_DATE_REFERENCE_PATTERN.test(userText)) return null
+
+  const offsets = new Set(
+    [...userText.matchAll(SIMPLE_RELATIVE_DATE_PATTERN)].map(
+      ([label]) => SIMPLE_RELATIVE_DATES[label as keyof typeof SIMPLE_RELATIVE_DATES]
+    )
+  )
+  if (offsets.size > 1) return null
+
+  const [offset = 0] = offsets
+  return shiftDateKey(localDate, offset)
+}
+
 export const AGENT_WRITE_TOOL_NAMES = [
   "createAccountingTransaction",
   "recordCheckin",
@@ -118,7 +152,16 @@ export async function executeAgentWriteTool({
   )
 }
 
-export function createAgentTools(supabase: SupabaseClient, userId: string) {
+export function createAgentTools(
+  supabase: SupabaseClient,
+  userId: string,
+  context: { localDate: string; userText: string }
+) {
+  const fixedRecordDate = getFixedRecordDate(context.userText, context.localDate)
+  const recordDateSchema = fixedRecordDate
+    ? z.literal(fixedRecordDate).describe(`本次记录日期只能是用户当地日期 ${fixedRecordDate}`)
+    : dateSchema.describe("根据用户当前消息中的明确日期填写 YYYY-MM-DD")
+
   return {
     listRecordOptions: tool({
       description:
@@ -145,19 +188,19 @@ export function createAgentTools(supabase: SupabaseClient, userId: string) {
     createAccountingTransaction: tool({
       description:
         "创建一笔账单。只有用户明确表达了金额和收支含义时调用；每一笔不同消费或收入都要单独调用。",
-      inputSchema: createAccountingTransactionInputSchema,
+      inputSchema: createAccountingTransactionInputSchema.extend({ occurredOn: recordDateSchema }),
       execute: (input, { toolCallId }) =>
         executeAccountingTransaction(supabase, userId, input, toolCallId),
     }),
     recordCheckin: tool({
       description: "为一个已经存在的打卡项目记录一次完成。不得自行创建新的打卡项目。",
-      inputSchema: recordCheckinInputSchema,
+      inputSchema: recordCheckinInputSchema.extend({ occurredOn: recordDateSchema }),
       execute: (input, { toolCallId }) => executeCheckin(supabase, userId, input, toolCallId),
     }),
     updateGoalProgress: tool({
       description:
         "把一个已经存在的目标更新到用户明确说出的累计进度值。不得把本次增量误当作累计值，也不得自行创建目标。",
-      inputSchema: updateGoalProgressInputSchema,
+      inputSchema: updateGoalProgressInputSchema.extend({ recordedOn: recordDateSchema }),
       execute: (input, { toolCallId }) => executeGoalProgress(supabase, userId, input, toolCallId),
     }),
   }

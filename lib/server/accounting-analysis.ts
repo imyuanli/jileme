@@ -36,7 +36,7 @@ type CategoryAccumulator = {
   transactionCount: number
 }
 
-const ANALYSIS_MONTH_COUNT = 5
+const ANALYSIS_MONTH_COUNT = 6
 const ANALYSIS_RANKING_LIMIT = 10
 const ACCOUNTING_TRANSACTION_PAGE_SIZE = 1000
 const ANALYSIS_TRANSACTION_SELECT =

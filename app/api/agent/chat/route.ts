@@ -48,7 +48,13 @@ import {
 } from "@/lib/server/agent/tools"
 import { getCurrentUser } from "@/lib/server/auth"
 import { createClient } from "@/lib/supabase/server"
-import type { AgentChatRequest, AgentScope, AgentTools, AgentUIMessage } from "@/types/agent"
+import type {
+  AgentChatRequest,
+  AgentMessageMetadata,
+  AgentScope,
+  AgentTools,
+  AgentUIMessage,
+} from "@/types/agent"
 
 const STREAM_HEADERS = {
   "Content-Type": "application/octet-stream",
@@ -68,6 +74,21 @@ function isValidTimeZone(value: string) {
   } catch {
     return false
   }
+}
+
+function getDateInTimeZone(timeZone: string) {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(new Date())
+  const year = parts.find((part) => part.type === "year")?.value
+  const month = parts.find((part) => part.type === "month")?.value
+  const day = parts.find((part) => part.type === "day")?.value
+
+  if (!year || !month || !day) throw new Error("无法确定用户本地日期")
+  return `${year}-${month}-${day}`
 }
 
 function parseChatRequest(value: unknown): AgentChatRequest | null {
@@ -204,7 +225,7 @@ async function persistResponse({
   await saveAgentMessage(supabase, conversationId, userId, responseMessage, {
     metadata: {
       scope,
-      createdAt: new Date().toISOString(),
+      createdAt: responseMessage.metadata?.createdAt ?? new Date().toISOString(),
     },
     status,
     inputTokens,
@@ -215,10 +236,12 @@ async function persistResponse({
 
 function createLocalReply({
   text,
+  metadata,
   originalMessages,
   onResponse,
 }: {
   text: string
+  metadata: AgentMessageMetadata
   originalMessages: AgentUIMessage[]
   onResponse: (message: AgentUIMessage) => Promise<void>
 }) {
@@ -226,6 +249,7 @@ function createLocalReply({
     originalMessages,
     generateId: generateAgentMessageId,
     execute: ({ writer }) => {
+      writer.write({ type: "message-metadata", messageMetadata: metadata })
       writer.write({ type: "text-start", id: "scope-reply" })
       writer.write({ type: "text-delta", id: "scope-reply", delta: text })
       writer.write({ type: "text-end", id: "scope-reply" })
@@ -366,9 +390,10 @@ export async function POST(request: Request) {
     if (!user) return unauthorized()
 
     const conversation = await getOrCreateAgentConversation(supabase, user.id)
-    const tools = createAgentTools(supabase, user.id)
+    const effectiveLocalDate = getDateInTimeZone(body.clientContext.timeZone)
     let incoming = sanitizeAgentMessage(body.message)
     let scope: AgentScope
+    let tools: ReturnType<typeof createAgentTools>
 
     if (incoming.role === "user") {
       const text = getUserText(incoming)
@@ -391,6 +416,10 @@ export async function POST(request: Request) {
         ...incoming,
         metadata: { scope, createdAt: new Date().toISOString() },
       }
+      tools = createAgentTools(supabase, user.id, {
+        localDate: effectiveLocalDate,
+        userText: text,
+      })
     } else {
       const stored = await getAgentMessage(supabase, conversation.id, user.id, incoming.id)
       if (!stored || stored.message.role !== "assistant") {
@@ -437,8 +466,10 @@ export async function POST(request: Request) {
 
     if (scope === "out_of_scope" || scope === "safety_sensitive") {
       const text = scope === "safety_sensitive" ? SAFETY_REPLY : OUT_OF_SCOPE_REPLY
+      const metadata = { scope, createdAt: new Date().toISOString() }
       return createLocalReply({
         text,
+        metadata,
         originalMessages: validatedMessages,
         onResponse: async (responseMessage) => {
           try {
@@ -458,11 +489,12 @@ export async function POST(request: Request) {
       })
     }
 
+    const assistantCreatedAt = new Date().toISOString()
     const result = streamText({
       model: getAgentModel("main"),
       instructions: createAgentInstructions({
         scope,
-        localDate: body.clientContext.localDate,
+        localDate: effectiveLocalDate,
         timeZone: body.clientContext.timeZone,
         summary: conversation.contextSummary,
       }),
@@ -487,7 +519,7 @@ export async function POST(request: Request) {
       sendReasoning: false,
       messageMetadata: () => ({
         scope,
-        createdAt: new Date().toISOString(),
+        createdAt: assistantCreatedAt,
       }),
       onError: () => "小记暂时没有响应，请稍后再试。",
       onEnd: async ({ responseMessage, outcome }) => {
